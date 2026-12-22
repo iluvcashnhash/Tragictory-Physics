@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 
-from .curriculum import BY_SLUG, BY_TITLE
+from .curriculum import BY_SLUG
 
 # Must stay in step with the sanitiser in assets/lab/content.js.
 ALLOWED_TAGS = set(
@@ -84,19 +84,11 @@ def numbers_in(html: str) -> list[float]:
     return found
 
 
-def lesson_issues(lesson: dict, complete: bool = True) -> list[str]:
-    """Return human-readable problems; an empty list means the lesson is ready.
-
-    ``complete`` additionally demands the full set of parts promised by the spec.
-    """
+def lesson_issues(lesson: dict) -> list[str]:
+    """Return human-readable problems; an empty list means the lesson is ready."""
     issues = []
-    entry = BY_TITLE.get(lesson["title"])
-    if entry is None:
-        return [f"темы «{lesson['title']}» нет в src/model/curriculum.py"]
-    if entry.grade != lesson["grade"]:
-        issues.append(f"уровень {lesson['grade']}, в программе {entry.grade}")
     for slug in lesson["prerequisites"]:
-        if slug not in BY_SLUG or slug == entry.slug:
+        if slug not in BY_SLUG or slug == lesson["slug"]:
             issues.append(f"неизвестная предшествующая тема {slug}")
 
     parts = [("теория", lesson["theory"])]
@@ -109,7 +101,7 @@ def lesson_issues(lesson: dict, complete: bool = True) -> list[str]:
             issues.append(f"вопрос {index}: повторяются или отсутствуют варианты")
         if not 0 <= question["correct_index"] < len(options):
             issues.append(f"вопрос {index}: неверный correct_index")
-        if complete and not question.get("explanation"):
+        if not question.get("explanation"):
             issues.append(f"вопрос {index}: нет пояснения")
         parts += [(f"вопрос {index}", value) for value in
                   (question["text"], *options, question.get("explanation", ""))]
@@ -134,20 +126,19 @@ def lesson_issues(lesson: dict, complete: bool = True) -> list[str]:
     for name, html in parts:
         issues += [f"{name}: {issue}" for issue in markup_issues(html)]
 
-    if complete:
-        if not 5 <= len(lesson["questions"]) <= 8:
-            issues.append(f"вопросов {len(lesson['questions'])}, нужно 5–8")
-        indices = [question["correct_index"] for question in lesson["questions"]]
-        if indices and max(indices.count(i) for i in set(indices)) > (len(indices) + 1) // 2:
-            issues.append("правильный ответ слишком часто стоит на одном месте")
-        for key, least, label in (("examples", 2, "примеров"), ("problems", 3, "задач"),
-                                  ("outcomes", 2, "результатов"), ("formulas", 1, "формул")):
-            if len(lesson[key]) < least:
-                issues.append(f"мало: {label} {len(lesson[key])}, нужно от {least}")
-        if r"\(" not in lesson["theory"] and r"\[" not in lesson["theory"]:
-            issues.append("в тексте теории нет формул")
-        if "<figure" not in lesson["theory"]:
-            issues.append("в теории нет рисунка или таблицы")
+    if not 5 <= len(lesson["questions"]) <= 8:
+        issues.append(f"вопросов {len(lesson['questions'])}, нужно 5–8")
+    indices = [question["correct_index"] for question in lesson["questions"]]
+    if indices and max(indices.count(i) for i in set(indices)) > (len(indices) + 1) // 2:
+        issues.append("правильный ответ слишком часто стоит на одном месте")
+    for key, least, label in (("examples", 2, "примеров"), ("problems", 3, "задач"),
+                              ("outcomes", 2, "результатов"), ("formulas", 1, "формул")):
+        if len(lesson[key]) < least:
+            issues.append(f"мало: {label} {len(lesson[key])}, нужно от {least}")
+    if r"\(" not in lesson["theory"] and r"\[" not in lesson["theory"]:
+        issues.append("в тексте теории нет формул")
+    if "<figure" not in lesson["theory"]:
+        issues.append("в теории нет рисунка или таблицы")
     return issues
 
 
@@ -187,8 +178,7 @@ def main(slugs: list[str]) -> int:
 
     # Windows consoles with a legacy code page cannot print every symbol.
     sys.stdout.reconfigure(errors="replace")
-    lessons = {BY_TITLE[x["title"]].slug if x["title"] in BY_TITLE else x["title"]: x
-               for x in CONTENT_REGISTRY}
+    lessons = {lesson["slug"]: lesson for lesson in CONTENT_REGISTRY}
     failed = False
     for slug in slugs or lessons:
         if slug not in lessons:

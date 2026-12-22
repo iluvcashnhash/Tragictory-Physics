@@ -196,7 +196,7 @@ function programPage() {
 function labs() {
   const list = topics.filter((t) => t.experiment);
   main.innerHTML = `<h1 class=sub>Лаборатория</h1>
-    <p class=lead>Опытов: ${list.length}. В опытах с журналом есть задание, таблица измерений, график с погрешностью и место для вывода.</p>`;
+    <p class=lead>Опытов: ${list.length}. В каждом есть задание, таблица измерений, график с погрешностью и место для вывода.</p>`;
   const sections = [
     ...program,
     { id: null, title: "Мои темы" },
@@ -210,7 +210,7 @@ function labs() {
       const b = element(
         "button",
         "card",
-        `<canvas aria-hidden=true></canvas><div class=row><div>${escapeText(t.title)}<small>${escapeText(t.level)}${t.goal ? " · С журналом" : ""}</small>${t.goal ? `<p>${escapeText(t.goal)}</p>` : ""}</div><b>↗</b></div>`,
+        `<canvas aria-hidden=true></canvas><div class=row><div>${escapeText(t.title)}<small>${escapeText(t.level)}</small>${t.goal ? `<p>${escapeText(t.goal)}</p>` : ""}</div><b>↗</b></div>`,
       );
       b.onclick = () => {
         openLesson(t);

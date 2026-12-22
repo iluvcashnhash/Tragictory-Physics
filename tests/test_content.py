@@ -8,12 +8,9 @@ from src.model.content import CONTENT_REGISTRY
 from src.model.content_check import (
     formulas_of, latex_issues, lesson_issues, markup_issues, numbers_in,
 )
+from src.model.content.registry import register_lesson
 from src.model.curriculum import BY_SLUG, BY_TITLE, ENTRIES
 from src.model.legacy_course import LEGACY_FINGERPRINTS
-
-UNWRITTEN_MECHANICS = {
-    "mechanics.canonical", "mechanics.hamilton-jacobi", "mechanics.chaos", "mechanics.continuum",
-}
 
 
 class ContentTest(unittest.TestCase):
@@ -21,19 +18,18 @@ class ContentTest(unittest.TestCase):
         self.assertEqual(len(BY_SLUG), len(ENTRIES))
         self.assertEqual(len(BY_TITLE), len(ENTRIES))
         self.assertLessEqual(set(LEGACY_FINGERPRINTS), set(BY_SLUG))
-        titles = [lesson["title"] for lesson in CONTENT_REGISTRY]
-        self.assertEqual(len(titles), len(set(titles)))
+        for slug in ("mechanics.newton", "mechanics.typo"):
+            with self.assertRaises(ValueError):
+                register_lesson(slug, "", [], [])
 
-    def test_mechanics_is_written(self):
-        ready = {lesson["title"] for lesson in CONTENT_REGISTRY}
-        missing = {e.slug for e in ENTRIES if e.section == "mechanics" and e.title not in ready}
-        self.assertEqual(missing, UNWRITTEN_MECHANICS)
+    def test_programme_is_written(self):
+        ready = {lesson["slug"] for lesson in CONTENT_REGISTRY}
+        self.assertEqual([slug for slug in BY_SLUG if slug not in ready], [])
 
     def test_lessons(self):
         for lesson in CONTENT_REGISTRY:
             with self.subTest(title=lesson["title"]):
-                complete = BY_TITLE[lesson["title"]].section == "mechanics"
-                self.assertEqual(lesson_issues(lesson, complete), [])
+                self.assertEqual(lesson_issues(lesson), [])
 
     def test_formulas_render(self):
         formulas = [f for lesson in CONTENT_REGISTRY for f in formulas_of(lesson)]
@@ -54,7 +50,7 @@ class ContentTest(unittest.TestCase):
         spec.loader.exec_module(script)
         with tempfile.TemporaryDirectory() as folder:
             created = script.create(BY_SLUG["mechanics.chaos"], Path(folder))
-            self.assertEqual(created.name, "topic_chaos.py")
+            self.assertEqual(created.relative_to(folder).as_posix(), "mechanics/chaos.py")
             compile(created.read_text(encoding="utf-8"), str(created), "exec")
             with self.assertRaises(FileExistsError):
                 script.create(BY_SLUG["mechanics.chaos"], Path(folder))

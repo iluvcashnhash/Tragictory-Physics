@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 import pyqtgraph as pg
 
 from ..model.answers import parse_number
-from ..model.experiments import Guide
+from ..model.experiments import Experiment
 from ..model.lab_analysis import (
     TRANSFORMS, fit_line, format_measured, format_number, mean_and_error, transform,
 )
@@ -21,7 +21,7 @@ class Journal(QWidget):
     """Editable report of one experiment. ``changed`` carries it for saving."""
     changed = pyqtSignal(dict)
 
-    def __init__(self, guide: Guide, report: dict):
+    def __init__(self, guide: Experiment, report: dict):
         super().__init__()
         self.guide = guide
         self._loading = True
@@ -58,7 +58,7 @@ class Journal(QWidget):
         left.addWidget(self.table, 1)
         errors = [f"{c.label} — {format_number(100 * c.error)} %" for c in self.guide.columns if c.error]
         hint = QLabel("Погрешность приборов (стандартное отклонение): " + "; ".join(errors) if errors
-                      else "Впишите в таблицу показания с установки.")
+                      else "Значения в таблице точные. Их можно исправлять.")
         hint.setObjectName("note")
         hint.setWordWrap(True)
         left.addWidget(hint)
@@ -122,8 +122,7 @@ class Journal(QWidget):
             if isinstance(row, dict):
                 self.add_row([str(row.get(c.key, "")) for c in self.guide.columns])
         self.conclusion.setPlainText(str(report.get("conclusion", "")))
-        horizontal, vertical = self.guide.axes or (
-            (self.guide.columns[0].key, "x"), (self.guide.columns[-1].key, "x"))
+        horizontal, vertical = self.guide.axes
         saved = report.get("axes")
         if isinstance(saved, list) and len(saved) == 2 and all(
                 isinstance(axis, list) and len(axis) == 2 for axis in saved):

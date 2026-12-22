@@ -36,7 +36,7 @@ function element(tag, className, html = "") {
 }
 
 function questionCard(topic, question, onRight = () => {}) {
-  const card = element("div", "task", `<h2>${rich(question.question_text)}</h2>`);
+  const card = element("div", "task", `<h2>${rich(question.text)}</h2>`);
   const grid = element("div", "options");
   const feedback = element("div", "feedback");
   feedback.setAttribute("aria-live", "polite");

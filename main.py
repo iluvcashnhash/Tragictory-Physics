@@ -7,7 +7,7 @@ import tempfile
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from src.controller.main_controller import MainController
-from src.model import db_setup, seed_data
+from src.model import database, seed_data
 from src.version import __version__
 
 
@@ -24,14 +24,14 @@ def main():
     app.setApplicationName("Tragictory Physics")
     app.setApplicationVersion(__version__)
     try:
-        db_setup.initialize_db()
+        database.initialize_db()
         seed_data.ensure_course()
         controller = MainController()
     except (OSError, sqlite3.Error) as error:
         if "--smoke-test" in sys.argv:
             raise
         QMessageBox.critical(None, "Tragictory Physics", (
-            f"Не удалось открыть базу курса:\n{db_setup.get_db_path()}\n\n{error}\n\n"
+            f"Не удалось открыть базу курса:\n{database.get_db_path()}\n\n{error}\n\n"
             "Проверьте место на диске и доступ к папке. Ваши записи не изменены."))
         return 1
     controller.show()
@@ -39,7 +39,7 @@ def main():
         from src.smoke import check_package
         check_package(app, controller)
     result = app.exec()
-    controller.db_manager.close()
+    controller.repository.close()
     return result
 
 

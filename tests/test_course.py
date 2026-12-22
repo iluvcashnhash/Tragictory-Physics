@@ -7,9 +7,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from src.model import db_setup, seed_data
+from src.model import database, seed_data
 from src.model.content import CONTENT_REGISTRY
-from src.model.db_manager import DatabaseManager
+from src.model.experiments import EXPERIMENTS
+from src.model.repository import CourseRepository
 
 FIXTURE = Path(__file__).parent / "fixtures/course_0_1.sql.gz"
 SHIPPED = len(CONTENT_REGISTRY)
@@ -19,9 +20,9 @@ class CourseCase(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.path = Path(folder) / "physics_data.sqlite"
-        self.enterContext(patch.object(db_setup, "get_db_path", return_value=self.path))
+        self.enterContext(patch.object(database, "get_db_path", return_value=self.path))
         self.prepare()
-        db_setup.initialize_db()
+        database.initialize_db()
         self.db = sqlite3.connect(self.path)
         self.addCleanup(self.db.close)
 
@@ -42,7 +43,7 @@ class CourseCase(unittest.TestCase):
 class NewCourseTest(CourseCase):
     def test_first_launch(self):
         seed_data.ensure_course()
-        experiments = sum(bool(x["has_simulation"]) for x in CONTENT_REGISTRY)
+        experiments = sum(x["slug"] in EXPERIMENTS for x in CONTENT_REGISTRY)
         self.assertEqual(self.one("SELECT COUNT(*), SUM(is_simulation_available) FROM topics"),
                          (SHIPPED, experiments))
         self.assertEqual(self.one("SELECT COUNT(*) FROM questions")[0],
@@ -52,7 +53,7 @@ class NewCourseTest(CourseCase):
     def test_second_launch_changes_nothing(self):
         seed_data.ensure_course()
         before = list(self.db.iterdump())
-        db_setup.initialize_db()
+        database.initialize_db()
         seed_data.ensure_course()
         self.assertEqual(before, list(self.db.iterdump()))
 
@@ -103,13 +104,13 @@ class NewCourseTest(CourseCase):
         self.edit("UPDATE questions SET options_json='broken' WHERE topic_id=1")
         self.edit("UPDATE questions SET options_json='{}' WHERE topic_id=2")
         self.edit("UPDATE topics SET details_json='[broken' WHERE id=1")
-        manager = DatabaseManager()
-        self.addCleanup(manager.close)
-        with self.assertLogs("src.model.db_manager", level="WARNING"):
-            for topic in (1, 2):
-                self.assertEqual(manager.get_questions_for_topic(topic), [])
-            self.assertEqual(manager.get_details_for_topic(1), {})
-        self.assertTrue(manager.get_questions_for_topic(3))
+        repository = CourseRepository()
+        self.addCleanup(repository.close)
+        with self.assertLogs("src.model.repository", level="WARNING"):
+            lessons = {lesson["id"]: lesson for lesson in repository.lessons()}
+        self.assertEqual(lessons[1]["questions"] + lessons[2]["questions"], [])
+        self.assertEqual(lessons[1]["details"], {})
+        self.assertTrue(lessons[3]["questions"])
 
 
 class UpgradeTest(CourseCase):

@@ -13,13 +13,14 @@ from PyQt6.QtCore import QObject, pyqtSlot
 
 from ..model.answers import is_correct, parse_number
 from ..model.curriculum import BY_SLUG, LEVELS, POSITION, SECTIONS, grade_label
-from ..model.db_manager import DatabaseManager
-from ..model.experiments import GUIDES
+from ..model.experiments import EXPERIMENTS
+from ..model.repository import CourseRepository
+from ..view.bench import ExperimentBench
 from ..view.journal import Journal
 from ..view.main_window import MainWindow
-from ..view.simulations.registry import get_simulation_widget, has_simulation
 
 DEFAULT_TOLERANCE = 0.03
+log = logging.getLogger(__name__)
 
 
 def question_key(text: str) -> str:
@@ -36,48 +37,43 @@ def _items(details: dict, name: str, kind: type) -> list:
 class MainController(QObject):
     def __init__(self):
         super().__init__()
-        self.db_manager = DatabaseManager()
-        self.lessons = {}
-        self.answers = {}
-        slugs = self.db_manager.get_slugs()
-        for grade in self.db_manager.get_grades():
-            for topic in self.db_manager.get_topics_by_grade(grade["id"]):
-                self._add_lesson(grade["number"], topic, slugs.get(topic["id"]))
+        self.repository = CourseRepository()
+        self.answers: dict[tuple[int, str], tuple[float, float]] = {}
+        self.lessons = {row["id"]: self._lesson(row) for row in self.repository.lessons()}
         self.main_window = MainWindow(self)
 
-    def _add_lesson(self, grade: int, topic: dict, slug: str | None) -> None:
-        key = topic["id"]
-        details = self.db_manager.get_details_for_topic(key)
-        questions = self.db_manager.get_questions_for_topic(key)
-        for question in questions:
-            question["key"] = question_key(question["question_text"])
-        problems = []
-        for problem in _items(details, "problems", dict):
-            try:
-                item = {**problem, "key": f"p:{problem['id']}", "text": str(problem["text"]),
-                        "solution": str(problem["solution"]),
-                        "hints": [str(hint) for hint in problem.get("hints", [])]}
-                expected = float(item.pop("answer")), float(item.pop("tolerance", DEFAULT_TOLERANCE))
-            except (KeyError, TypeError, ValueError):
-                logging.getLogger(__name__).warning("Пропущена повреждённая задача в теме %s", key)
-                continue
-            self.answers[key, item["key"]] = expected
-            problems.append(item)
-        guide = GUIDES.get(topic["title"])
-        entry = BY_SLUG.get(slug)
-        self.lessons[key] = {
-            "id": key, "slug": slug, "grade": grade, "level": grade_label(grade),
+    def _lesson(self, row: dict) -> dict:
+        """Prepare a stored lesson for the page and put its answers aside."""
+        details = row.pop("details")
+        entry = BY_SLUG.get(row["slug"])
+        experiment = EXPERIMENTS.get(row["slug"])
+        return row | {
+            "level": grade_label(row["grade"]),
             "section": entry.section if entry else None,
-            "title": topic["title"],
-            "experiment": bool(topic["is_simulation_available"] and has_simulation(topic["title"])),
-            "goal": guide.goal if guide else "",
-            "theory": self.db_manager.get_theory_for_topic(key).get("content_html") or "",
-            "formulas": self.db_manager.get_formulas_for_topic(key),
-            "questions": questions, "problems": problems,
+            "experiment": experiment is not None,
+            "goal": experiment.goal if experiment else "",
+            "questions": [q | {"key": question_key(q["text"])} for q in row["questions"]],
+            "problems": self._problems(row["id"], details),
             "prerequisites": _items(details, "prerequisites", str),
             "outcomes": _items(details, "outcomes", str),
             "examples": _items(details, "examples", dict),
         }
+
+    def _problems(self, topic: int, details: dict) -> list[dict]:
+        problems = []
+        for problem in _items(details, "problems", dict):
+            try:
+                expected = float(problem["answer"]), float(problem.get("tolerance", DEFAULT_TOLERANCE))
+                item = {"key": f"p:{problem['id']}", "text": str(problem["text"]),
+                        "unit": str(problem.get("unit", "")), "solution": str(problem["solution"]),
+                        "difficulty": int(problem.get("difficulty", 1)),
+                        "hints": [str(hint) for hint in problem.get("hints", [])]}
+            except (KeyError, TypeError, ValueError):
+                log.warning("Пропущена повреждённая задача в теме %s", topic)
+                continue
+            self.answers[topic, item["key"]] = expected
+            problems.append(item)
+        return problems
 
     def snapshot(self) -> dict:
         """Lessons in programme order, the whole map and the reader's progress."""
@@ -93,12 +89,12 @@ class MainController(QObject):
                 {"slug": e.slug, "title": e.title, "level": group[e.grade],
                  "label": grade_label(e.grade), "topic": ready.get(e.slug)}
                 for e in section.entries]} for section in SECTIONS],
-            "progress": self.db_manager.get_progress(),
-            "resume": self.db_manager.get_last_opened(),
+            "progress": self.repository.progress(),
+            "resume": self.repository.last_opened(),
         }
 
     @pyqtSlot(result=str)
-    def course(self):
+    def course(self) -> str:
         return json.dumps(self.snapshot(), ensure_ascii=False)
 
     def _save(self, action, *arguments) -> bool:
@@ -107,48 +103,47 @@ class MainController(QObject):
             action(*arguments)
             return True
         except sqlite3.Error:
-            logging.getLogger(__name__).exception("Не удалось сохранить прогресс")
+            log.exception("Не удалось сохранить прогресс")
             return False
 
     @pyqtSlot(int)
-    def opened(self, key):
-        if key in self.lessons:
-            self._save(self.db_manager.mark_opened, key)
+    def opened(self, topic: int) -> None:
+        if topic in self.lessons:
+            self._save(self.repository.mark_opened, topic)
 
     @pyqtSlot(int, str, bool, result=bool)
-    def answered(self, key, item, correct):
+    def answered(self, topic: int, item: str, correct: bool) -> bool:
         """Record a quiz answer. Returns whether it was saved."""
-        lesson = self.lessons.get(key)
+        lesson = self.lessons.get(topic)
         if not lesson or item not in {q["key"] for q in lesson["questions"]}:
             return False
-        return self._save(self.db_manager.record_attempt, key, item, correct)
+        return self._save(self.repository.record_attempt, topic, item, correct)
 
     @pyqtSlot(int, str, str, result=str)
-    def solve(self, key, item, text):
+    def solve(self, topic: int, item: str, text: str) -> str:
         """Check a typed number: ``right``, ``wrong`` or ``invalid``.
 
         ``-unsaved`` is appended when the attempt could not be stored.
         """
-        if (key, item) not in self.answers:
-            return "invalid"
         value = parse_number(text)
-        if value is None:
+        if value is None or (topic, item) not in self.answers:
             return "invalid"
-        correct = is_correct(self.answers[key, item][0], value, self.answers[key, item][1])
-        stored = self._save(self.db_manager.record_attempt, key, item, correct)
+        expected, tolerance = self.answers[topic, item]
+        correct = is_correct(expected, value, tolerance)
+        stored = self._save(self.repository.record_attempt, topic, item, correct)
         return ("right" if correct else "wrong") + ("" if stored else "-unsaved")
 
     @pyqtSlot(int)
-    def experiment(self, key):
-        lesson = self.lessons.get(key)
-        if not lesson or not lesson["experiment"] or self.main_window.simulation is not None:
+    def experiment(self, topic: int) -> None:
+        """Open the laboratory work of a lesson unless one is already open."""
+        lesson = self.lessons.get(topic)
+        if not lesson or not lesson["experiment"] or self.main_window.bench is not None:
             return
-        journal = None
-        if lesson["title"] in GUIDES:
-            journal = Journal(GUIDES[lesson["title"]], self.db_manager.load_report(key))
-            journal.changed.connect(lambda report: journal.show_saved(
-                self._save(self.db_manager.save_report, key, report)))
-        self.main_window.open_experiment(lesson, get_simulation_widget(lesson["title"]), journal)
+        item = EXPERIMENTS[lesson["slug"]]
+        journal = Journal(item, self.repository.load_report(topic))
+        journal.changed.connect(lambda report: journal.show_saved(
+            self._save(self.repository.save_report, topic, report)))
+        self.main_window.open_experiment(lesson, ExperimentBench(item), journal)
 
-    def show(self):
+    def show(self) -> None:
         self.main_window.show()

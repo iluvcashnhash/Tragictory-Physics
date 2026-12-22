@@ -1,18 +1,17 @@
 """Models agree with analytical results and survive every corner of the controls."""
-import itertools
 import math
-import random
 import unittest
 
 import numpy as np
 
 from src.model.answers import parse_number
 from src.model.content import CONTENT_REGISTRY
-from src.model.experiments import EXPERIMENTS, GUIDES
+from src.model.experiment_check import experiment_issues
+from src.model.experiments import EXPERIMENTS
 from src.model.experiments import university as uni
 from src.model.experiments.core import G, integrate
 from src.model.lab_analysis import (
-    TRANSFORMS, fit_line, format_measured, format_number, mean_and_error, transform,
+    fit_line, format_measured, format_number, mean_and_error, transform,
 )
 
 BY_FUNCTION = {item.model.__name__: item for item in EXPERIMENTS.values()}
@@ -147,39 +146,56 @@ class ModelTest(unittest.TestCase):
             theta = np.interp(run.results["period"], run.time, run.curves[0].y)
             self.assertAlmostEqual(theta, math.radians(60) + turns, places=4)
 
-    def test_every_corner_is_finite(self):
-        generator = random.Random(1)
-        for name, item in EXPERIMENTS.items():
-            ranges = [[v for _, v in p.choices] or [p.minimum, p.maximum] for p in item.parameters]
-            corners = list(itertools.product(*ranges))
-            for corner in generator.sample(corners, min(6, len(corners))):
-                with self.subTest(name=name, corner=corner):
-                    run = item.run(**dict(zip((p.key for p in item.parameters), corner)))
-                    arrays = [b.x for b in run.bodies] + [b.y for b in run.bodies] + [c.y for c in run.curves]
-                    for array in arrays:
-                        self.assertEqual(len(array), len(run.time))
-                        self.assertTrue(np.isfinite(array).all())
-                    self.assertGreater(run.time[-1], 0)
-                    for value in run.results.values():
-                        self.assertTrue(value is None or math.isfinite(value))
+
+class ClassicTest(unittest.TestCase):
+    """Experiments of the first lessons."""
+    close = ModelTest.close
+
+    def test_forces(self):
+        self.close(results("hooke", k=100, F=5)["x"], .05)
+        self.assertGreater(results("hooke", k=100, F=30)["x"], .3)
+        self.close(results("friction", mu=.4, m=10, F=45)["f"], 45)
+        self.close(results("friction", mu=.4, m=10, F=100)["a"], 10 - .4 * G)
+        self.close(results("incline", angle=30, m=2, mu=0)["a"], G / 2)
+        self.close(results("incline", angle=10, m=2, mu=.5)["a"], 0)
+
+    def test_liquids(self):
+        self.close(results("liquid_pressure", rho=1000., h=10)["p"], 98.1)
+        floating = results("buoyancy", body=900, V=10, rho=1000.)
+        self.close(floating["F"], floating["P"])
+        self.close(floating["share"], 90)
+        self.close(results("buoyancy", body=2700, V=10, rho=1000.)["F"], 98.1)
+
+    def test_throw(self):
+        self.close(results("throw", v0=25, angle=45)["L"], 625 / G)
+        self.close(results("throw", angle=30)["L"], results("throw", angle=60)["L"])
+
+    def test_satellite(self):
+        r = uni.math.sqrt(398600.4 / 6771)
+        run = BY_FUNCTION["satellite"].run(h=400, v=r)
+        self.close(run.results["T"], 2 * math.pi * 6771 / r / 60, 1e-4)
+        self.close(run.results["far"], 400, 1e-3)
+        ellipse = results("satellite", h=400, v=9)
+        a = 1 / (2 / 6771 - 81 / 398600.4)
+        self.close(ellipse["T"], 2 * math.pi * math.sqrt(a**3 / 398600.4) / 60, 1e-3)
+        self.close(ellipse["far"], 2 * a - 6771 - 6371, 1e-3)
+        self.assertIsNone(results("satellite", h=400, v=11)["T"])
+        self.assertIsNone(results("satellite", h=400, v=5)["T"])
+
+    def test_oscillations_and_waves(self):
+        self.close(results("spring_pendulum", m=.4, k=40, beta=0)["w"], 10)
+        self.close(results("thread_pendulum", L=1, angle=90)["T"], 2 * math.pi / math.sqrt(G) * 1.18034, 1e-4)
+        self.close(results("travelling_wave", v=4, nu=2)["wave"], 2)
 
 
 class CatalogueTest(unittest.TestCase):
-    def test_guides_match_lessons(self):
-        lessons = {x["title"]: x["has_simulation"] for x in CONTENT_REGISTRY}
-        for title, guide in GUIDES.items():
-            with self.subTest(title=title):
-                self.assertTrue(lessons.get(title))
-                columns = {c.key for c in guide.columns}
-                for key, name in guide.axes or ():
-                    self.assertIn(key, columns)
-                    self.assertIn(name, TRANSFORMS)
-                if title in EXPERIMENTS:
-                    parameters = {p.key for p in guide.parameters}
-                    known = parameters | set(guide.run().results)
-                    self.assertLessEqual(columns, known)
-                    for p in guide.parameters:
-                        self.assertTrue(p.minimum <= p.default <= p.maximum)
+    def test_every_experiment_is_sound(self):
+        lessons = {lesson["slug"] for lesson in CONTENT_REGISTRY}
+        for slug, item in EXPERIMENTS.items():
+            with self.subTest(slug=slug):
+                self.assertIn(slug, lessons)
+                # Shared CI runners are slower than a reader's computer.
+                self.assertEqual(experiment_issues(item, limit=5), [])
 
 
 class AnalysisTest(unittest.TestCase):

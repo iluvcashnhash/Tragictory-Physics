@@ -11,13 +11,12 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QLineEdit
 
 from src.controller.main_controller import MainController
-from src.model import db_setup, seed_data
+from src.model import database, seed_data
 from src.model.content import CONTENT_REGISTRY
-from src.model.db_setup import get_connection
-from src.model.experiments import EXPERIMENTS, GUIDES
+from src.model.database import connect
+from src.model.experiments import EXPERIMENTS
 from src.view.bench import ExperimentBench
 from src.view.journal import Journal
-from src.view.simulations.registry import get_simulation_widget
 
 
 class WidgetCase(unittest.TestCase):
@@ -27,18 +26,8 @@ class WidgetCase(unittest.TestCase):
 
 
 class ExperimentTest(WidgetCase):
-    def test_every_announced_experiment_opens(self):
-        for topic in CONTENT_REGISTRY:
-            if topic["has_simulation"]:
-                with self.subTest(topic=topic["title"]):
-                    widget = get_simulation_widget(topic["title"])
-                    self.assertIsNotNone(widget)
-                    widget.get_back_button()
-                    widget.close()
-                    widget.deleteLater()
-
     def test_bench_records_measurements(self):
-        bench = ExperimentBench(EXPERIMENTS["Упругие и неупругие столкновения"])
+        bench = ExperimentBench(EXPERIMENTS["mechanics.collisions"])
         rows = []
         bench.measured.connect(rows.append)
         bench.controls["e"].set_value(0)
@@ -59,7 +48,7 @@ class ExperimentTest(WidgetCase):
 
 
 class JournalTest(WidgetCase):
-    guide = GUIDES["Сила упругости и закон Гука"]
+    guide = EXPERIMENTS["mechanics.hooke"]
 
     def journal(self, report):
         journal = Journal(self.guide, report)
@@ -127,7 +116,7 @@ class LabTest(WidgetCase):
     def setUp(self):
         path = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(patch.dict(os.environ, TRAGICTORY_DATA_DIR=path))
-        db_setup.initialize_db()
+        database.initialize_db()
         seed_data.ensure_course()
         self.prepare()
         self.open()
@@ -144,7 +133,7 @@ class LabTest(WidgetCase):
 
     def close(self):
         self.window.close()
-        self.controller.db_manager.close()
+        self.controller.repository.close()
 
     def js(self, expression):
         result = []
@@ -181,7 +170,7 @@ class NavigationTest(LabTest):
         self.assertNotIn("Сила трения", self.js("main.innerText"))
         self.js("go('labs')")
         self.assertEqual(self.js("document.querySelectorAll('.card').length"),
-                         sum(x["has_simulation"] for x in CONTENT_REGISTRY))
+                         sum(x["slug"] in EXPERIMENTS for x in CONTENT_REGISTRY))
 
     def test_every_lesson_renders(self):
         for index in range(self.js("topics.length")):
@@ -199,21 +188,24 @@ class NavigationTest(LabTest):
         self.lesson("Баллистическое движение")
         self.js("go('experiment')")
         QTest.qWait(250)
-        sim = self.window.simulation
-        self.assertAlmostEqual(sim.distance, 63.71, places=1)
-        sim.angle_slider.setValue(30)
-        self.assertLess(sim.distance, 60)
-        sim.get_back_button().click()
-        self.lesson("Статика и условия равновесия")
+        bench = self.window.bench
+        self.assertAlmostEqual(bench.run.results["L"], 63.71, places=1)
+        bench.controls["angle"].set_value(30)
+        QTest.qWait(80)
+        self.assertLess(bench.run.results["L"], 60)
+        bench.start()
+        QTest.qWait(50)
+        bench.back.click()
+        self.lesson("Инерция и масса")
         self.js("go('experiment')")
         QTest.qWait(100)
-        self.assertIsNone(self.window.simulation)
+        self.assertIsNone(self.window.bench)
         for lesson in self.controller.lessons.values():
             if lesson["experiment"]:
                 with self.subTest(name=lesson["title"]):
                     self.controller.experiment(lesson["id"])
                     QTest.qWait(30)
-                    self.assertIsNotNone(self.window.simulation)
+                    self.assertIsNotNone(self.window.bench)
                     QTest.keyClick(self.window, Qt.Key.Key_Escape)
                     self.window.leave_experiment()
                     QTest.qWait(10)
@@ -222,7 +214,7 @@ class NavigationTest(LabTest):
     def test_journal_survives_leaving(self):
         key = next(k for k, x in self.controller.lessons.items() if x["title"] == "Задача Кеплера")
         self.controller.experiment(key)
-        self.window.simulation.record.click()
+        self.window.bench.record.click()
         self.assertEqual(self.window.journal.table.rowCount(), 1)
         self.window.leave_experiment()
         self.controller.experiment(key)
@@ -268,7 +260,7 @@ class PracticeTest(LabTest):
 
     def test_failed_save_is_reported(self):
         self.lesson(self.title, "problems")
-        with patch.object(self.controller.db_manager, "record_attempt",
+        with patch.object(self.controller.repository, "record_attempt",
                           side_effect=sqlite3.OperationalError("disk full")), \
                 self.assertLogs("src.controller.main_controller", "ERROR"):
             self.js("""(f => { f.querySelector('input').value = '1125'; f.requestSubmit(); })(
@@ -279,7 +271,7 @@ class PracticeTest(LabTest):
 
 class DamagedDetailsTest(LabTest):
     def prepare(self):
-        conn = get_connection()
+        conn = connect()
         with conn:
             conn.execute("UPDATE topics SET details_json = ? WHERE title = 'Законы Ньютона'", (json.dumps(
                 {"problems": [{"text": "без id"}, 5, {"id": "ok", "text": "т", "answer": 1, "solution": ""}],
@@ -293,7 +285,7 @@ class DamagedDetailsTest(LabTest):
 
 class HostileContentTest(LabTest):
     def prepare(self):
-        conn = get_connection()
+        conn = connect()
         with conn:
             conn.execute("""UPDATE theory_blocks SET content_html =
                 '<p onclick="hacked=1" style="color:red" class="key evil">ок</p>

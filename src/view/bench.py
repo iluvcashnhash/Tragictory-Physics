@@ -2,7 +2,7 @@
 import random
 
 import numpy as np
-from PyQt6.QtCore import QElapsedTimer, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QElapsedTimer, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QComboBox, QGroupBox, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSlider,
     QVBoxLayout, QWidget,
@@ -10,9 +10,12 @@ from PyQt6.QtWidgets import (
 import pyqtgraph as pg
 
 from ..model.experiments import Experiment
+from ..model.experiments.core import Heatmap
 from ..model.lab_analysis import format_number
 
 BACKGROUND = "#101d35"
+SEQUENTIAL = pg.ColorMap([0, 0.5, 1], ["#101d35", "#3f7fd0", "#ffe6b0"])
+DIVERGING = pg.ColorMap([0, 0.5, 1], ["#58a6ff", "#101d35", "#ffcb71"])
 
 
 class ParameterControl(QWidget):
@@ -111,7 +114,7 @@ class ExperimentBench(QWidget):
         layout.addLayout(left, 1)
         self.scene = self._plot(*self.experiment.axis_labels)
         self.scene.setAspectLocked(self.experiment.equal_axes)
-        self.graph = self._plot("t, с", "")
+        self.graph = self._plot("", "")
         self.graph.addLegend(offset=(8, 4), brush=BACKGROUND + "c0", labelTextColor="#ebf3ff")
         left.addWidget(self.scene, 3)
         left.addWidget(self.graph, 2)
@@ -173,6 +176,7 @@ class ExperimentBench(QWidget):
         self.metrics.setText("      ".join(shown))
         self.note.setText(run.note)
         self.record.setEnabled(any(value is not None for value in run.results.values()))
+        self.play.setVisible(not run.still)
         self._draw(run)
         self._frame(0)
 
@@ -180,6 +184,8 @@ class ExperimentBench(QWidget):
         self.scene.clear()
         self.graph.clear()
         self.moving = []
+        for heat in run.heatmaps:
+            self._add_heatmap(heat)
         for line in run.lines:
             pen = pg.mkPen(line.color, width=line.width,
                            style=Qt.PenStyle.DashLine if line.dash else Qt.PenStyle.SolidLine)
@@ -188,6 +194,17 @@ class ExperimentBench(QWidget):
                 item.setData(line.x, line.y)
             else:
                 self.moving.append((item, line))
+        for cloud in run.clouds:
+            item = self.scene.plot(pen=None, symbol="o", symbolBrush=cloud.color, symbolPen=None,
+                                   symbolSize=cloud.size)
+            if cloud.x.ndim == 1 and cloud.y.ndim == 1:
+                item.setData(cloud.x, cloud.y)
+            else:
+                self.moving.append((item, cloud))
+        for label in run.labels:
+            text = pg.TextItem(label.text, color=label.color, anchor=(0.5, 0.5))
+            text.setPos(label.x, label.y)
+            self.scene.addItem(text)
         self.bodies = []
         for body in run.bodies:
             trail = self.scene.plot(pen=pg.mkPen(body.color, width=2)) if body.trail else None
@@ -195,42 +212,72 @@ class ExperimentBench(QWidget):
                                    symbolSize=body.size)
             self.bodies.append((body, item, trail))
         for curve in run.curves:
-            self.graph.plot(run.time, curve.y, pen=pg.mkPen(curve.color, width=2), name=curve.label)
+            style = ({"pen": None, "symbol": "o", "symbolBrush": curve.color, "symbolPen": None,
+                      "symbolSize": 7} if curve.points else {"pen": pg.mkPen(curve.color, width=2)})
+            self.graph.plot(run.time if curve.x is None else curve.x, curve.y, name=curve.label,
+                            connect="finite", **style)
+        self.graph.setLabel("bottom", run.curve_axis)
         self.marker = pg.InfiniteLine(pen=pg.mkPen("#ebf3ff", width=1))
-        self.graph.addItem(self.marker)
+        self.marker_follows_time = any(curve.x is None for curve in run.curves)
+        if self.marker_follows_time or run.marker is not None:
+            self.graph.addItem(self.marker)
+            self.marker.setValue(run.time[0] if run.marker is None else run.marker)
         self._fit_view(run)
+
+    def _add_heatmap(self, heat) -> None:
+        low, high = heat.limits or (float(heat.values.min()), float(heat.values.max()))
+        if high <= low:
+            high = low + 1
+        item = pg.ImageItem(axisOrder="row-major")
+        item.setColorMap(DIVERGING if low == -high else SEQUENTIAL)
+        frame = heat.values[0] if heat.values.ndim == 3 else heat.values
+        item.setImage(frame, levels=(low, high))
+        item.setRect(QRectF(heat.x[0], heat.y[0], heat.x[1] - heat.x[0], heat.y[1] - heat.y[0]))
+        self.scene.addItem(item)
+        if heat.values.ndim == 3:
+            self.moving.append((item, heat))
 
     def _fit_view(self, run) -> None:
         """Fix the view to the whole motion so that axes do not jump."""
-        parts = [*run.bodies, *run.lines]
-        limits = []
-        for name in ("x", "y"):
-            low = min(float(np.nanmin(getattr(part, name))) for part in parts)
-            high = max(float(np.nanmax(getattr(part, name))) for part in parts)
+        parts = [*run.bodies, *run.lines, *run.clouds]
+        limits = list(run.view or ())
+        for name in () if run.view else ("x", "y"):
+            low = min([float(np.nanmin(getattr(part, name))) for part in parts]
+                      + [getattr(heat, name)[0] for heat in run.heatmaps])
+            high = max([float(np.nanmax(getattr(part, name))) for part in parts]
+                       + [getattr(heat, name)[1] for heat in run.heatmaps])
             if high - low < 1e-9:
                 low, high = low - 1, high + 1
             limits.append((low, high))
-        self.scene.setRange(xRange=limits[0], yRange=limits[1], padding=0.08)
-        self.graph.setXRange(run.time[0], run.time[-1], padding=0.02)
-        low = min(float(c.y.min()) for c in run.curves)
-        high = max(float(c.y.max()) for c in run.curves)
+        self.scene.setRange(xRange=limits[0], yRange=limits[1], padding=0 if run.view else 0.08)
+        abscissas = [run.time if c.x is None else c.x for c in run.curves]
+        self.graph.setXRange(min(float(x.min()) for x in abscissas),
+                             max(float(x.max()) for x in abscissas), padding=0.02)
+        low = min(float(np.nanmin(c.y)) for c in run.curves)
+        high = max(float(np.nanmax(c.y)) for c in run.curves)
         if high - low < 1e-9 * max(1, abs(high)):
             low, high = low - 1, high + 1
         # Head-room for the legend.
         self.graph.setYRange(low, high + 0.35 * (high - low), padding=0.05)
 
     def _frame(self, index: int) -> None:
-        for item, line in self.moving:
-            item.setData(line.x[index] if line.x.ndim == 2 else line.x,
-                         line.y[index] if line.y.ndim == 2 else line.y)
+        for item, part in self.moving:
+            if isinstance(part, Heatmap):
+                item.setImage(part.values[index], autoLevels=False)
+                continue
+            item.setData(part.x[index] if part.x.ndim == 2 else part.x,
+                         part.y[index] if part.y.ndim == 2 else part.y)
         for body, item, trail in self.bodies:
             item.setData([body.x[index]], [body.y[index]])
             if trail is not None:
                 trail.setData(body.x[:index + 1], body.y[:index + 1])
-        self.marker.setValue(self.run.time[index])
+        if self.marker_follows_time:
+            self.marker.setValue(self.run.time[index])
 
     def start(self) -> None:
         self.refresh()
+        if self.run.still:
+            return
         self.clock.start()
         self.timer.start()
         self.play.setText("Начать заново")
@@ -266,6 +313,3 @@ class ExperimentBench(QWidget):
         self.timer.stop()
         self.debounce.stop()
         super().closeEvent(event)
-
-    def get_back_button(self) -> QPushButton:
-        return self.back

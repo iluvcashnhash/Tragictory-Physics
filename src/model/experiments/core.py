@@ -1,8 +1,11 @@
 """Vocabulary of a laboratory experiment. Nothing here depends on Qt.
 
-A ``Guide`` is the assignment and the journal of any experiment. An
-``Experiment`` adds adjustable parameters and a model; the generic bench in
-``src/view/bench.py`` can then run it without any dedicated interface code.
+An ``Experiment`` joins an assignment, a journal, adjustable parameters and a
+model. The model turns parameters into a ``Run``: everything the generic bench in
+``src/view/bench.py`` has to draw. No experiment needs interface code of its own.
+
+A ``Run`` whose ``time`` has a single moment is a still picture: a ray diagram,
+a field map or a characteristic. The bench then hides the play button.
 """
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -16,6 +19,10 @@ YELLOW = "#ffcb71"
 GREEN = "#4fe7c7"
 VIOLET = "#b199ff"
 GREY = "#6f83a3"
+RED = "#ff8a7a"
+WHITE = "#ebf3ff"
+
+STILL = np.zeros(1)
 
 
 @dataclass(frozen=True)
@@ -65,11 +72,44 @@ class Line:
 
 
 @dataclass
+class Cloud:
+    """Many equal points, such as molecules: shape ``(len(time), N)`` or ``(N,)``."""
+    x: np.ndarray
+    y: np.ndarray
+    color: str = BLUE
+    size: int = 6
+
+
+@dataclass
+class Heatmap:
+    """A field of values on a grid: ``(rows, columns)`` or ``(len(time), rows, columns)``.
+
+    Row 0 is at the lowest ``y``. ``limits`` fixes the colours; a symmetric range
+    around zero shows negative values blue and positive ones yellow.
+    """
+    values: np.ndarray
+    x: tuple[float, float]
+    y: tuple[float, float]
+    limits: tuple[float, float] | None = None
+
+
+@dataclass
+class Label:
+    """A short fixed caption on the scene, centred at the point."""
+    text: str
+    x: float
+    y: float
+    color: str = WHITE
+
+
+@dataclass
 class Curve:
-    """A graph drawn against ``Run.time``."""
+    """A graph. ``x`` defaults to ``Run.time``; give it for any other abscissa."""
     label: str
     y: np.ndarray
     color: str = BLUE
+    x: np.ndarray | None = None
+    points: bool = False
 
 
 @dataclass
@@ -78,16 +118,27 @@ class Run:
 
     ``results`` holds exact values; ``None`` means the quantity does not exist
     for these parameters (for example, the falling time of balanced weights).
+    ``marker`` is the working point on a graph whose abscissa is not time.
     ``playback`` is the duration of the animation in seconds of real time.
+    ``view`` fixes the visible area as ``((x0, x1), (y0, y1))``.
     """
     time: np.ndarray
     results: dict[str, float | None]
     bodies: list[Body] = field(default_factory=list)
     lines: list[Line] = field(default_factory=list)
+    clouds: list[Cloud] = field(default_factory=list)
+    heatmaps: list[Heatmap] = field(default_factory=list)
+    labels: list[Label] = field(default_factory=list)
     curves: list[Curve] = field(default_factory=list)
-    curve_label: str = ""
+    curve_axis: str = "t, с"
+    marker: float | None = None
     note: str = ""
     playback: float | None = None
+    view: tuple[tuple[float, float], tuple[float, float]] | None = None
+
+    @property
+    def still(self) -> bool:
+        return len(self.time) == 1
 
     @property
     def animation_seconds(self) -> float:
@@ -95,23 +146,20 @@ class Run:
 
 
 @dataclass(frozen=True)
-class Guide:
-    """Assignment: ``title`` equals the lesson title, ``axes`` are suggested.
+class Experiment:
+    """One laboratory work, attached to the lesson with the same ``slug``.
 
-    An axis is ``(column key, transform)``, see ``lab_analysis.TRANSFORMS``.
+    ``axes`` suggests the graph of the journal: ``((column, transform) for the
+    horizontal axis, the same for the vertical one)``, see ``lab_analysis``.
     """
-    title: str
+    slug: str
     goal: str
     steps: tuple[str, ...]
     columns: tuple[Quantity, ...]
     question: str
-    axes: tuple[tuple[str, str], tuple[str, str]] | None = None
-
-
-@dataclass(frozen=True)
-class Experiment(Guide):
-    parameters: tuple[Parameter, ...] = ()
-    model: Callable[[Mapping[str, float]], Run] | None = None
+    axes: tuple[tuple[str, str], tuple[str, str]]
+    parameters: tuple[Parameter, ...]
+    model: Callable[[Mapping[str, float]], Run]
     equal_axes: bool = True
     axis_labels: tuple[str, str] = ("x, м", "y, м")
 

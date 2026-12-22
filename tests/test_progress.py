@@ -4,7 +4,7 @@ import unittest
 
 from src.model import seed_data
 from src.model.answers import is_correct, parse_number
-from src.model.db_manager import DatabaseManager
+from src.model.repository import CourseRepository
 from tests.test_course import CourseCase
 
 
@@ -35,26 +35,26 @@ class ProgressTest(CourseCase):
     def setUp(self):
         super().setUp()
         seed_data.ensure_course()
-        self.manager = DatabaseManager()
-        self.addCleanup(self.manager.close)
+        self.repository = CourseRepository()
+        self.addCleanup(self.repository.close)
 
     def test_mistake_leaves_review_after_correct_answer(self):
-        self.manager.record_attempt(1, "q:a", False)
-        self.assertEqual(self.manager.get_progress(), {1: {"q:a": {"solved": False, "last": False}}})
-        self.manager.record_attempt(1, "q:a", True)
-        self.assertEqual(self.manager.get_progress()[1]["q:a"], {"solved": True, "last": True})
-        self.manager.record_attempt(1, "q:a", False)
-        self.assertEqual(self.manager.get_progress()[1]["q:a"], {"solved": True, "last": False})
+        self.repository.record_attempt(1, "q:a", False)
+        self.assertEqual(self.repository.progress(), {1: {"q:a": {"solved": False, "last": False}}})
+        self.repository.record_attempt(1, "q:a", True)
+        self.assertEqual(self.repository.progress()[1]["q:a"], {"solved": True, "last": True})
+        self.repository.record_attempt(1, "q:a", False)
+        self.assertEqual(self.repository.progress()[1]["q:a"], {"solved": True, "last": False})
 
     def test_resume_and_report(self):
-        self.assertIsNone(self.manager.get_last_opened())
-        self.manager.mark_opened(1)
-        self.manager.mark_opened(2)
-        self.assertEqual(self.manager.get_last_opened(), 2)
-        self.assertEqual(self.manager.load_report(1), {})
-        self.manager.save_report(1, {"rows": [["1", "2"]], "conclusion": "ок"})
-        self.assertEqual(self.manager.load_report(1)["conclusion"], "ок")
+        self.assertIsNone(self.repository.last_opened())
+        self.repository.mark_opened(1)
+        self.repository.mark_opened(2)
+        self.assertEqual(self.repository.last_opened(), 2)
+        self.assertEqual(self.repository.load_report(1), {})
+        self.repository.save_report(1, {"rows": [["1", "2"]], "conclusion": "ок"})
+        self.assertEqual(self.repository.load_report(1)["conclusion"], "ок")
 
     def test_unknown_topic(self):
         with self.assertRaises(sqlite3.IntegrityError):
-            self.manager.record_attempt(99999, "q:a", True)
+            self.repository.record_attempt(99999, "q:a", True)

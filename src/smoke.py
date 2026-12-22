@@ -22,7 +22,7 @@ def check_package(app, controller):
             return
         for item in experiments:
             controller.experiment(item["id"])
-            if window.simulation is None:
+            if window.bench is None:
                 app.exit(4)
                 return
             window.leave_experiment()

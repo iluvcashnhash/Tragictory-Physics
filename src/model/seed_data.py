@@ -10,8 +10,9 @@ import json
 import sqlite3
 
 from .content import CONTENT_REGISTRY
-from .curriculum import BY_TITLE, GRADE_DESCRIPTIONS, POSITION
-from .db_setup import get_connection
+from .curriculum import GRADE_DESCRIPTIONS, POSITION
+from .database import connect
+from .experiments import EXPERIMENTS
 from .fingerprint import lesson_fingerprint
 from .legacy_course import LEGACY_FINGERPRINTS
 
@@ -25,7 +26,7 @@ def _rows(lesson: dict) -> tuple:
                   q.get("correct_index", 0), q.get("explanation", ""))
                  for q in lesson["questions"]]
     details = {key: lesson[key] for key in DETAIL_KEYS if lesson.get(key)}
-    return (lesson["title"], bool(lesson["has_simulation"]), lesson["theory"], formulas, questions,
+    return (lesson["title"], lesson["slug"] in EXPERIMENTS, lesson["theory"], formulas, questions,
             json.dumps(details, ensure_ascii=False, sort_keys=True) if details else "")
 
 
@@ -79,7 +80,7 @@ def _legacy_lessons(conn: sqlite3.Connection, lessons: list[dict]) -> dict[str, 
         ``{slug: (topic id, original fingerprint)}``; a missing topic means that
         the reader deleted the lesson.
     """
-    titles = {BY_TITLE[x["title"]].slug: x["title"] for x in lessons}
+    titles = {x["slug"]: x["title"] for x in lessons}
     topics = conn.execute("SELECT id, title FROM topics ORDER BY id").fetchall()
     expected_ids = {slug: i for i, slug in enumerate(LEGACY_FINGERPRINTS, 1)}
     slug_by_title = {title: slug for slug, title in titles.items() if slug in expected_ids}
@@ -120,7 +121,7 @@ def ensure_course() -> None:
     """Bring the database up to date with the shipped lessons, atomically."""
     if not CONTENT_REGISTRY:
         raise RuntimeError("В сборке отсутствует учебная программа")
-    conn = get_connection()
+    conn = connect()
     try:
         conn.execute("BEGIN IMMEDIATE")
         grades = dict(conn.execute("SELECT number, id FROM grades"))
@@ -129,9 +130,9 @@ def ensure_course() -> None:
         existing = {row[0] for row in conn.execute("SELECT id FROM topics")}
         if existing and not delivered:
             delivered = _legacy_lessons(conn, CONTENT_REGISTRY)
-        lessons = sorted(CONTENT_REGISTRY, key=lambda x: POSITION[BY_TITLE[x["title"]].slug])
+        lessons = sorted(CONTENT_REGISTRY, key=lambda x: POSITION[x["slug"]])
         for lesson in lessons:
-            slug = BY_TITLE[lesson["title"]].slug
+            slug = lesson["slug"]
             rows = _rows(lesson)
             shipped = lesson_fingerprint(*rows)
             known = delivered.get(slug)
