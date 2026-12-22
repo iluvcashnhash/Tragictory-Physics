@@ -149,7 +149,3 @@ class DatabaseManager:
     def __del__(self) -> None:
         """Cleanup when object is destroyed."""
         self.close()
-
-
-# Global instance for easy access
-db_manager = DatabaseManager()

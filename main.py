@@ -8,7 +8,7 @@ and launches the main controller for the physics education software.
 import sys
 from PyQt6.QtWidgets import QApplication
 
-from src.model import db_setup
+from src.model import db_setup, seed_data
 from src.controller.main_controller import MainController
 
 
@@ -29,6 +29,7 @@ def main() -> None:
     
     # Initialize database
     db_setup.initialize_db()
+    seed_data.ensure_course()
     
     # Create and show main controller
     controller = MainController()
