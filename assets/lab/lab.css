@@ -1,11 +1,13 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  color-scheme: dark;
+}
 body {
   margin: 0;
   background: #080f20;
   color: #f5f8ff;
-  color-scheme: dark;
   font:
     16px -apple-system,
     BlinkMacSystemFont,

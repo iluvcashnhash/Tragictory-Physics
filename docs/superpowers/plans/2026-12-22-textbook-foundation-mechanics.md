@@ -50,12 +50,12 @@
 ### Task 5: Стенд, журнал и опыты механики
 **Files:** `src/model/experiments/`, `src/model/lab_analysis.py`, `src/view/bench.py`, `src/view/journal.py`, `src/view/main_window.py`, `tests/test_experiments.py`
 **Produces:** `Experiment`, `Parameter`, `Quantity`, `Run`, `EXPERIMENTS: dict[str, Experiment]`, `fit_line(x, y) -> Fit`
-- [ ] 13 новых опытов, журналы для 10 прежних опытов механики.
+- [ ] 14 новых опытов, журналы для 10 прежних опытов механики.
 - [ ] Каждая модель сверена с аналитикой или законом сохранения и проверена на границах параметров.
 
 ### Task 6: Уроки механики
 **Files:** `src/model/content/{grade_7,grade_9,grade_10,grade_11,general,theory}/`
-- [ ] 38 новых уроков, 20 существующих дополнены. `python -m src.model.content_check` без замечаний по механике.
+- [ ] 37 новых уроков, 20 существующих дополнены. `python -m src.model.content_check` без замечаний по механике.
 
 ### Task 7: Поставка
 **Files:** `src/version.py`, `CHANGELOG.md`, `README.md`, `src/smoke.py`, `build.py`, снимки в `docs/images`

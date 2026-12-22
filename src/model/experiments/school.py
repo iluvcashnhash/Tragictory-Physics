@@ -114,16 +114,16 @@ def driven_oscillator(p) -> Run:
     t = np.linspace(0, min(60, max(8 / beta, 10)), 6000)
     x = amplitude * np.cos(w * t - phase) + np.exp(-beta * t) * (
         c * np.cos(w1 * t) + d * np.sin(w1 * t))
-    base = -(5 * np.abs(x).max() + 0.01)
-    coils = np.linspace(0, 1, 60)
-    zigzag = np.zeros(60)
-    zigzag[4:-4] = np.where(np.arange(52) % 2, 1, -1) * abs(base) * 0.06
+    top = 5 * np.abs(x).max() + 0.01
+    coils = np.linspace(0, 1, 26)
+    zigzag = np.zeros(26)
+    zigzag[3:-3] = np.where(np.arange(20) % 2, 1, -1) * top * 0.06
     pick = slice(None, None, 2)
     return Run(
         t[pick], {"a": 100 * amplitude, "phase": math.degrees(phase)},
         bodies=[Body(0 * t[pick], x[pick], YELLOW, 26)],
-        lines=[Line(np.tile(zigzag, (3000, 1)), x[pick, None] + (abs(base) * coils)),
-               Line(np.array([-0.4, 0.4]) * abs(base), np.array([1, 1]) * abs(base))],
+        lines=[Line(np.tile(zigzag, (3000, 1)), x[pick, None] * (1 - coils) + top * coils),
+               Line(np.array([-0.4, 0.4]) * top, np.array([1, 1]) * top)],
         curves=[Curve("смещение x, м", x[pick], YELLOW)],
         note=f"Собственная частота ω₀ = {w0:.2f} рад/с. Амплитуду измеряют после установления колебаний."
              .replace(".", ",", 1),
