@@ -6,6 +6,7 @@ operations with proper connection management and data access methods.
 """
 
 import json
+import logging
 import sqlite3
 from typing import List, Dict, Optional
 from .db_setup import get_connection
@@ -136,7 +137,19 @@ class DatabaseManager:
         result: List[Dict] = []
         for row in rows:
             entry = self._row_to_dict(row)
-            entry['options'] = json.loads(entry.pop('options_json'))
+            try:
+                options = json.loads(entry.pop("options_json"))
+                index = entry["correct_index"]
+                if (not isinstance(options, list) or not isinstance(index, int)
+                        or not 0 <= index < len(options)
+                        or not all(isinstance(item, str) for item in options)):
+                    raise ValueError("Invalid answer list")
+            except (TypeError, ValueError):
+                logging.getLogger(__name__).warning(
+                    "Пропущен повреждённый вопрос %s в теме %s", entry["id"], topic_id
+                )
+                continue
+            entry["options"] = options
             result.append(entry)
         return result
 

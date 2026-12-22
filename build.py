@@ -34,8 +34,19 @@ def mac_icon():
     return "build/lab.icns"
 
 
+def check_destination(root):
+    """PyInstaller replaces these folders wholesale, including old bundled profiles."""
+    for name in ("TragictoryPhysics", "TragictoryPhysics.app"):
+        for db in (root / name).rglob("physics_data.sqlite"):
+            raise RuntimeError(
+                f"Обнаружена база {db}. Перенесите старую сборку за пределы dist "
+                "и сохраните копию профиля перед обновлением (см. README)."
+            )
+
+
 def build():
     os.chdir(Path(__file__).resolve().parent)
+    check_destination(Path("dist"))
     args = [
         "main.py", "--name=TragictoryPhysics", "--windowed", "--onedir", "--noconfirm",
         "--add-data=assets:assets", "--collect-submodules=src.model.content",

@@ -29,3 +29,16 @@ class CourseTest(unittest.TestCase):
             self.db.execute("UPDATE topics SET title='Мой урок' WHERE id=1")
         seed_data.ensure_course()
         self.assertEqual(self.db.execute('SELECT title FROM topics WHERE id=1').fetchone()[0], 'Мой урок')
+
+    def test_damaged_question_does_not_block_course(self):
+        from src.model.db_manager import DatabaseManager
+        seed_data.ensure_course()
+        with self.db:
+            self.db.execute("UPDATE questions SET options_json='broken' WHERE id=1")
+            self.db.execute("UPDATE questions SET options_json='{}' WHERE id=2")
+        manager = DatabaseManager()
+        self.addCleanup(manager.close)
+        with self.assertLogs("src.model.db_manager", level="WARNING"):
+            for topic in (1, 2):
+                self.assertEqual(manager.get_questions_for_topic(topic), [])
+        self.assertTrue(manager.get_questions_for_topic(3))
