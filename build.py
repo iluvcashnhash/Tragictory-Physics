@@ -1,47 +1,48 @@
-"""
-Build script for Tragictory Physics.
-
-Packages the application into a standalone distributable using PyInstaller.
-
-Usage
------
-Activate the project virtual environment first, then run:
-
-    python build.py
-
-The finished bundle will be placed in the ``dist/TragictoryPhysics/``
-directory.  On macOS you will also find a ``TragictoryPhysics.app``
-inside that folder.
-
-Notes
------
-- ``--onedir`` is intentionally chosen over ``--onefile`` because
-  QtWebEngine ships several large helper binaries that must live next to
-  the main executable; onefile mode unpacks them to a temp directory on
-  every launch which is noticeably slower and can trigger OS security
-  warnings.
-- Re-run this script after any change to assets or source files to
-  regenerate the bundle.
-"""
-
+"""Build the desktop app without including any user's SQLite database."""
 import os
+from pathlib import Path
+import subprocess
+import sys
+
 import PyInstaller.__main__
 
 
-def build() -> None:
-    """Run PyInstaller with the project-specific configuration."""
-    sep = os.pathsep  # ':' on macOS/Linux, ';' on Windows
+def mac_icon():
+    from PyQt6.QtCore import QRectF, Qt
+    from PyQt6.QtGui import QColor, QImage, QPainter
+    from PyQt6.QtSvg import QSvgRenderer
 
+    folder = Path("build/lab.iconset")
+    folder.mkdir(parents=True, exist_ok=True)
+    logo = QSvgRenderer("assets/mark.svg")
+    for size in (16, 32, 128, 256, 512):
+        for factor in (1, 2):
+            side = size * factor
+            image = QImage(side, side, QImage.Format.Format_ARGB32)
+            image.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(image)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.scale(side / 100, side / 100)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#0b1932"))
+            painter.drawRoundedRect(QRectF(6, 6, 88, 88), 20, 20)
+            logo.render(painter, QRectF(16, 16, 68, 68))
+            painter.end()
+            suffix = "@2x" if factor == 2 else ""
+            image.save(str(folder / f"icon_{size}x{size}{suffix}.png"))
+    subprocess.run(["iconutil", "-c", "icns", str(folder)], check=True)
+    return "build/lab.icns"
+
+
+def build():
+    os.chdir(Path(__file__).resolve().parent)
     args = [
-        "main.py",
-        "--name=TragictoryPhysics",
-        "--windowed",
-        f"--add-data=assets{sep}assets",
-        f"--add-data=data{sep}data",
-        "--onedir",
-        "--noconfirm",
+        "main.py", "--name=TragictoryPhysics", "--windowed", "--onedir", "--noconfirm",
+        "--add-data=assets:assets", "--collect-submodules=src.model.content",
+        "--collect-data=pyqtgraph",
     ]
-
+    if sys.platform == "darwin":
+        args.extend(["--icon=" + mac_icon(), "--osx-bundle-identifier=org.tragictory.physics"])
     PyInstaller.__main__.run(args)
 
 

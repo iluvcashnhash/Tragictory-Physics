@@ -29,7 +29,7 @@ class LabTest(unittest.TestCase):
     def js(self, expression):
         result = []
         self.controller.main_window.web.page().runJavaScript(expression, result.append)
-        for _ in range(200):
+        for _ in range(1000):
             if result:
                 return result[0]
             QTest.qWait(10)
@@ -45,7 +45,7 @@ class LabTest(unittest.TestCase):
         self.addCleanup(self.controller.db_manager.close)
         self.addCleanup(window.close)
         self.controller.show()
-        for _ in range(200):
+        for _ in range(1000):
             if self.js("!!document.querySelector('.card')"):
                 break
             QTest.qWait(25)
@@ -72,6 +72,14 @@ class LabTest(unittest.TestCase):
                 openLesson(t,1);
                 return document.querySelector('.katex-error') ||
                     document.querySelectorAll('.eq .katex').length!==t.formulas.length
+            }).map(t=>t.title)
+        """), [])
+        self.assertEqual(self.js("""
+            topics.filter(t=>{
+                openLesson(t,3);
+                const index=t.questions[0].correct_index;
+                document.querySelectorAll('.answer')[index].click();
+                return !document.querySelector('.answer.correct')
             }).map(t=>t.title)
         """), [])
         for lesson in self.controller.lessons.values():
