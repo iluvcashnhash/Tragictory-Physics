@@ -103,86 +103,225 @@ function hero() {
     dot(X(t), Y(t), t === p ? 8 : 3, "#ffffe9");
   }
 }
-function illustrate(el, title) {
-  let i = /статика|законы ньютона|сила|механиз|инерц|масс|давлен/i.test(title)
-    ? 0
-    : /газ|температур|тепл|броун|термод|плавл|кипен|атом/i.test(title)
-      ? 1
-      : 2;
-  let { c, w, h, dot, glow, line } = surface(el),
-    color = ["#56dbff", "#b199ff", "#4fe7c7"][i % 3];
-  glow(w / 2, h * 0.65, w * 0.55, color + "40");
+// Card pictures: a motif per section, varied by the lesson itself.
+const MOTIFS = {
+  intro: { color: "#7bb9ff", draw: drawVectors },
+  mechanics: { color: "#ffcb71", draw: drawMotion },
+  thermal: { color: "#ff9d7a", draw: drawMolecules },
+  electro: { color: "#7fc4ff", draw: drawFieldLines },
+  optics: { color: "#6ee7c8", draw: drawInterference },
+  relativity: { color: "#b199ff", draw: drawCurvedSpace },
+  quantum: { color: "#c79bff", draw: drawWavePacket },
+  nuclear: { color: "#ff8fb0", draw: drawNucleus },
+  condensed: { color: "#6fd8ff", draw: drawLattice },
+  astro: { color: "#ffd98a", draw: drawGalaxy },
+};
+
+// Small repeatable generator, so that a lesson always gets the same picture.
+function seeded(text) {
+  let state = 7;
+  for (const char of text) state = (state * 31 + char.charCodeAt(0)) % 2147483647;
+  state = state || 1;
+  return () => (state = (state * 16807) % 2147483647) / 2147483647;
+}
+
+function illustrate(el, topic) {
+  const brush = surface(el);
+  const { c, w, h, glow } = brush;
+  const { color, draw } = MOTIFS[topic.section] ?? MOTIFS.intro;
+  const random = seeded(topic.slug ?? topic.title);
+  random();
+  glow(w * (0.35 + 0.3 * random()), h * 0.65, w * 0.55, color + "33");
   c.translate(w / 2, h / 2);
   c.scale(h / 150, h / 150);
-  if (/баллист|падение|кинематика/i.test(title)) {
-    for (let arc = 0; arc < 3; arc++) {
-      c.beginPath();
-      c.moveTo(-119, 45);
-      c.quadraticCurveTo(0, -145 + arc * 52, 119, 45);
-      c.strokeStyle = arc ? "#60bcff88" : "#ffce78";
-      c.lineWidth = 2;
-      c.stroke();
-    }
-    glow(0, -50, 34, "#ffab45");
-    dot(0, -50, 7, "#fff5cd");
-  } else if (/инерц|двигател|орбит|тяготен|атом/i.test(title)) {
-    c.rotate(-0.25);
+  draw(brush, color, random);
+}
+
+function curve(c, points, color, width = 1.6) {
+  c.beginPath();
+  for (const [x, y] of points) c.lineTo(x, y);
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.stroke();
+}
+const range = (n) => [...Array(n).keys()];
+
+function drawVectors({ c, dot, line }, color, random) {
+  for (let i = -5; i <= 5; i++) line(i * 26, -62, i * 26, 62, color + "1c");
+  for (let i = -2; i <= 2; i++) line(-135, i * 26, 135, i * 26, color + "1c");
+  const bend = 0.6 + random();
+  curve(c, range(121).map((i) => [i * 2 - 120, 45 * Math.sin((i / 60) * bend * 2 + random() * 0.01) - 4]), color);
+  let [x, y] = [-104, 48];
+  for (let i = 0; i < 3; i++) {
+    const [X, Y] = [x + 50 + 30 * random(), y - 12 - 30 * random()];
+    line(x, y, X, Y, "#ffcb71", 2.5);
+    dot(X, Y, 4, "#ffe6b0");
+    [x, y] = [X, Y];
+  }
+}
+
+function drawMotion({ c, dot, glow, line }, color, random) {
+  const kind = Math.floor(random() * 3);
+  if (kind === 0) {
+    const height = 70 + 40 * random();
+    const path = (t, k) => [-118 + 236 * t, 48 - 4 * height * k * t * (1 - t)];
+    for (const k of [1, 0.7, 0.42])
+      curve(c, range(60).map((i) => path(i / 59, k)), k === 1 ? color : "#60bcff77", 2);
+    const [x, y] = path(0.3 + 0.4 * random(), 1);
+    glow(x, y, 32, "#ffab45");
+    dot(x, y, 7, "#fff5cd");
+  } else if (kind === 1) {
+    c.rotate(-0.3 + 0.5 * random());
     for (let j = 1; j <= 4; j++) {
       c.beginPath();
-      c.ellipse(0, 0, j * 32, j * 12, 0, 0, Math.PI * 2);
-      c.strokeStyle = "#6badff99";
+      c.ellipse(0, 0, j * 31, j * (11 + 3 * random()), 0, 0, 7);
+      c.strokeStyle = "#6badff88";
       c.stroke();
-      const a = j * 4;
-      dot(j * 32 * Math.cos(a), j * 12 * Math.sin(a), j + 3, "#bdeaff");
+      const a = random() * 6.3;
+      dot(j * 31 * Math.cos(a), j * 12 * Math.sin(a), j + 3, "#bdeaff");
     }
-    glow(0, 0, 42, "#78adff");
-    dot(0, 0, 12, "white");
-  } else if (/колеб|волны|оптика|индукц|термод|ток|линз|отражен/i.test(title)) {
-    for (let j = 0; j < 18; j++) {
-      c.beginPath();
-      for (let x = -150; x <= 150; x++) {
-        c.lineTo(x, Math.sin(x / 29 + j / 10) * 52 * Math.cos(x / 96));
-      }
-      c.strokeStyle = j % 2 ? "#6edeffaa" : "#a99eff88";
-      c.stroke();
-    }
-  } else if (i % 3 === 0) {
-    for (let j = -3; j <= 3; j++) {
-      line(-110, j * 16 + 20, 110, j * 16 - 20, color + "27");
-      line(j * 33, -60, j * 33, 60, color + "27");
-    }
-    line(-98, 17, 98, -17, color, 4);
-    line(-13, 34, 0, 0, color, 2);
-    line(13, 34, 0, 0, color, 2);
-    line(-16, 35, 16, 35, color, 2);
-    for (let x of [-70, 70]) {
-      let y = -x * 0.175;
-      line(x, y, x, y + 31, color);
-      line(x, y + 31, x - 6, y + 24, color);
-      line(x, y + 31, x + 6, y + 24, color);
-      glow(x, y - 16, 42, color + "80");
-      dot(x, y - 16, 16, color);
-      glow(x - 5, y - 22, 16, "#ffffff");
-    }
-  } else if (i % 3 === 1) {
-    for (let j = 0; j < 52; j++) {
-      let x = Math.sin(j * 194) * 126,
-        y = Math.sin(j * 57) * 54,
-        r = 3 + (j % 6);
-      line(x, y, x - 22 * Math.cos(j), y + 14 * Math.sin(j), color + "72");
-      glow(x, y, r * 2.6, color + "66");
-      dot(x, y, r, color);
-      glow(x - r * 0.3, y - r * 0.4, r, "#ffffff");
-    }
+    glow(0, 0, 40, "#ffb45a");
+    dot(0, 0, 11, "#fff5cd");
   } else {
-    for (let j = 0; j < 25; j++) {
-      c.rotate((Math.PI * 2) / 25);
+    const phase = random() * 6;
+    for (let j = 0; j < 9; j++) {
+      const angle = 0.75 * Math.sin(phase + j * 0.28);
+      const [x, y] = [104 * Math.sin(angle), -58 + 104 * Math.cos(angle)];
+      line(0, -58, x, y, `#7bb9ff${j === 8 ? "ff" : "33"}`, j === 8 ? 2 : 1);
+      dot(x, y, j === 8 ? 10 : 4, j === 8 ? color : color + "55");
+    }
+    line(-40, -58, 40, -58, "#a5b5ce", 3);
+  }
+}
+
+function drawMolecules({ dot, glow, line }, color, random) {
+  const speed = 8 + 26 * random();
+  for (let j = 0; j < 46; j++) {
+    const [x, y, a] = [260 * random() - 130, 116 * random() - 58, 6.3 * random()];
+    const r = 2.5 + 4 * random();
+    line(x, y, x - speed * Math.cos(a), y - speed * Math.sin(a), color + "55");
+    glow(x, y, r * 2.4, color + "55");
+    dot(x, y, r, j % 6 ? color : "#ffe6b0");
+  }
+}
+
+function drawFieldLines({ c, dot, glow }, color, random) {
+  const charges = [
+    [-44 - 20 * random(), 14 * random() - 7, 1],
+    [44 + 20 * random(), 14 * random() - 7, random() < 0.7 ? -1 : 1],
+  ];
+  for (const [X, Y, q] of charges)
+    for (let k = 0; k < 14; k++) {
+      let [x, y] = [X + 9 * Math.cos((k * 6.283) / 14), Y + 9 * Math.sin((k * 6.283) / 14)];
+      const points = [[x, y]];
+      for (let step = 0; step < 90; step++) {
+        let [ex, ey] = [0, 0];
+        for (const [cx, cy, s] of charges) {
+          const d = Math.max(Math.hypot(x - cx, y - cy), 4) ** 3;
+          ex += (s * (x - cx)) / d;
+          ey += (s * (y - cy)) / d;
+        }
+        const e = Math.hypot(ex, ey) || 1;
+        x += (3 * q * ex) / e;
+        y += (3 * q * ey) / e;
+        points.push([x, y]);
+        if (charges.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 7)) break;
+      }
+      curve(c, points, color + "77", 1.1);
+    }
+  for (const [x, y, q] of charges) {
+    glow(x, y, 26, q > 0 ? "#ffab45" : "#4a9fff");
+    dot(x, y, 8, q > 0 ? "#ffcb71" : "#7bb9ff");
+  }
+}
+
+function drawInterference({ c, dot, glow }, color, random) {
+  const gap = 18 + 26 * random();
+  const wave = 9 + 6 * random();
+  for (const y of [-gap, gap]) {
+    for (let r = wave; r < 270; r += wave) {
       c.beginPath();
-      c.ellipse(0, 0, 110, 23, 0, 0, 7);
-      c.strokeStyle = color + "66";
+      c.arc(-110, y, r, -1.3, 1.3);
+      c.strokeStyle = color + (r < 120 ? "66" : "33");
+      c.lineWidth = 1.3;
       c.stroke();
     }
-    glow(0, 0, 58, color);
-    dot(0, 0, 11, "white");
+    glow(-110, y, 18, color);
+    dot(-110, y, 4, "#ffffff");
   }
+}
+
+function drawCurvedSpace({ c, dot, glow }, color, random) {
+  const [mass, tilt] = [26 + 26 * random(), 0.36];
+  const place = (u, v) => [u, v * tilt + mass / (1 + (u * u + v * v) / 700) - 18];
+  for (let i = -7; i <= 7; i++) {
+    const steps = range(61).map((k) => k * 4.6 - 138);
+    curve(c, steps.map((k) => place(k, i * 19)), color + "66", 1);
+    curve(c, steps.map((k) => place(i * 19, k)), color + "44", 1);
+  }
+  glow(0, mass - 26, 34, "#ffd9a0");
+  dot(0, mass - 26, 11, "#fff5cd");
+}
+
+function drawWavePacket({ c, glow }, color, random) {
+  const k = 0.16 + 0.22 * random();
+  const wide = 900 + 1800 * random();
+  glow(0, 0, 70, color + "55");
+  for (let j = 0; j < 8; j++)
+    curve(c, range(141).map((i) => {
+      const x = i * 2 - 140;
+      return [x, (54 - j * 5) * Math.exp((-x * x) / wide) * Math.cos(k * x + j * 0.35)];
+    }), j ? color + "44" : "#efe2ff", j ? 1 : 2);
+  const envelope = range(141).map((i) => i * 2 - 140);
+  for (const s of [1, -1])
+    curve(c, envelope.map((x) => [x, s * 56 * Math.exp((-x * x) / wide)]), "#ffcb7177", 1);
+}
+
+function drawNucleus({ c, dot, glow }, color, random) {
+  for (let j = 0; j < 7; j++) {
+    const [a, bend] = [random() * 6.3, 0.02 * random() - 0.01];
+    let [x, y, angle] = [0, 0, a];
+    const track = range(60).map(() => {
+      angle += bend;
+      return [(x += 3 * Math.cos(angle)), (y += 3 * Math.sin(angle))];
+    });
+    curve(c, track, j % 3 ? color + "88" : "#7bb9ff99", 1.2);
+  }
+  glow(0, 0, 46, color);
+  for (let j = 0; j < 26; j++) {
+    const [r, a] = [20 * Math.sqrt(random()), random() * 6.3];
+    dot(r * Math.cos(a), r * Math.sin(a), 6.5, j % 2 ? "#ffcb71" : "#8fb4ea");
+  }
+}
+
+function drawLattice({ c, dot, line }, color, random) {
+  const shift = 8 + 14 * random();
+  const phase = 6.3 * random();
+  const at = (i, j, k) => [
+    i * 30 + k * shift - 8,
+    j * 30 - k * 12 + 4 * Math.sin(phase + i * 0.9),
+  ];
+  for (const k of [1, 0])
+    for (let i = -4; i <= 4; i++)
+      for (let j = -2; j <= 2; j++) {
+        const [x, y] = at(i, j, k);
+        const tone = color + (k ? "33" : "77");
+        if (i < 4) line(x, y, ...at(i + 1, j, k), tone);
+        if (j < 2) line(x, y, ...at(i, j + 1, k), tone);
+        if (!k) line(x, y, ...at(i, j, 1), color + "33");
+        dot(x, y, k ? 3 : 5, k ? color + "77" : (i + j) % 2 ? color : "#ffcb71");
+      }
+}
+
+function drawGalaxy({ c, dot, glow }, color, random) {
+  c.rotate(-0.4 + 0.8 * random());
+  c.scale(1, 0.42 + 0.25 * random());
+  const winding = 3 + 3 * random();
+  for (let j = 0; j < 620; j++) {
+    const t = Math.sqrt(random());
+    const a = winding * t + (j % 2) * Math.PI + 0.7 * (random() - 0.5);
+    dot(128 * t * Math.cos(a), 128 * t * Math.sin(a), 0.5 + 1.5 * random(), j % 5 ? color + "aa" : "#9cc8ff");
+  }
+  glow(0, 0, 44, "#ffe6b0");
+  dot(0, 0, 8, "#ffffff");
 }

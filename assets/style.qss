@@ -20,3 +20,17 @@ QSlider::sub-page:horizontal { background: #7bb9ff; }
 QSlider::handle:horizontal { background: #cdeaff; width: 17px; margin: -6px 0; border-radius: 8px; }
 QSlider::handle:horizontal:focus { background: #ffca70; }
 QToolTip { background: #101d35; color: white; }
+
+QTabWidget::pane { border: 0; }
+QTabBar::tab { color: #a5b5ce; padding: 9px 18px; margin-right: 6px; border-bottom: 2px solid transparent; }
+QTabBar::tab:selected { color: white; border-color: #69acff; }
+QTabBar::tab:focus { color: #ffca70; }
+QScrollArea { border: 0; background: transparent; }
+QScrollArea > QWidget > QWidget { background: #080f20; }
+QTableWidget, QPlainTextEdit { background: #101d35; padding: 0; border: 1px solid #2a4062; border-radius: 9px; gridline-color: #25344e; }
+QTableWidget::item:selected { background: #275287; }
+QHeaderView, QTableCornerButton::section { background: #152747; border: 0; border-radius: 0; padding: 0; }
+QHeaderView::section { background: #152747; color: #a6d7ff; border: 0; padding: 7px 10px; }
+QScrollBar:vertical { background: #101d35; width: 11px; }
+QScrollBar::handle:vertical { background: #314b73; border-radius: 5px; min-height: 28px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }

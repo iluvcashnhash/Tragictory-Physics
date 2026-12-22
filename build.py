@@ -50,6 +50,7 @@ def build():
     args = [
         "main.py", "--name=TragictoryPhysics", "--windowed", "--onedir", "--noconfirm",
         "--add-data=assets:assets", "--collect-submodules=src.model.content",
+        "--collect-submodules=src.model.experiments",
         "--collect-data=pyqtgraph",
     ]
     if sys.platform == "darwin":

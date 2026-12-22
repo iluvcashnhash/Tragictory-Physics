@@ -1,3 +1,6 @@
-from .registry import CONTENT_REGISTRY, load_all_content
+"""Lessons, one module per topic, in folders named after programme sections."""
+from .registry import CONTENT_REGISTRY, load_lessons
 
-load_all_content()
+load_lessons()
+
+__all__ = ["CONTENT_REGISTRY"]
