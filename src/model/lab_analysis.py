@@ -84,6 +84,15 @@ def format_number(value: float | None, digits: int = 4) -> str:
         .replace("^-0", "^-")
 
 
+def with_unit(value: float | None, unit: str) -> str:
+    """``5 м``, but ``5·10⁶ м/с`` for units that begin with a power of ten."""
+    text = format_number(value)
+    if value is None or not unit:
+        return text
+    scaled = unit.lstrip("·")
+    return f"{text}·{scaled}" if scaled.startswith("10") else f"{text} {unit}"
+
+
 def format_measured(value: float, error: float | None) -> str:
     """``9,81 ± 0,03`` with the error rounded to two significant digits."""
     if not error or not math.isfinite(error):
