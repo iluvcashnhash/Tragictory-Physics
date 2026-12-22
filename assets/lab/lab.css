@@ -638,7 +638,7 @@ summary {
 figure {
   margin: 26px 0;
 }
-figure svg {
+figure > svg {
   display: block;
   width: 100%;
   max-width: 620px;
@@ -653,74 +653,74 @@ figcaption {
   margin: 12px auto 0;
   max-width: 620px;
 }
-figure svg * {
+figure > svg * {
   fill: none;
   stroke: #c1cee2;
   stroke-width: 2;
 }
-figure svg text,
-figure svg tspan {
+figure > svg text,
+figure > svg tspan {
   fill: #e4edfb;
   stroke: none;
   font: 15px system-ui, sans-serif;
 }
-figure svg .axis,
-figure svg .axis * {
+figure > svg .axis,
+figure > svg .axis * {
   stroke: #a5b5ce;
   stroke-width: 1.5;
 }
-figure svg .soft,
-figure svg .soft * {
+figure > svg .soft,
+figure > svg .soft * {
   stroke: #4a5e80;
   stroke-width: 1.2;
 }
-figure svg .dash,
-figure svg .dash * {
+figure > svg .dash,
+figure > svg .dash * {
   stroke: #8296b5;
   stroke-width: 1.5;
   stroke-dasharray: 5 5;
 }
-figure svg .accent,
-figure svg .accent * {
+figure > svg .accent,
+figure > svg .accent * {
   stroke: #7bb9ff;
   stroke-width: 2.5;
 }
-figure svg .warm,
-figure svg .warm *,
-figure svg .force,
-figure svg .force * {
+figure > svg .warm,
+figure > svg .warm *,
+figure > svg .force,
+figure > svg .force * {
   stroke: #ffcb71;
   stroke-width: 2.5;
 }
-figure svg .fill {
+figure > svg .fill {
   fill: #1d3a63;
   stroke: #4d77b0;
   stroke-width: 1.2;
 }
-figure svg .fill.accent {
+figure > svg .fill.accent {
   fill: #7bb9ff;
 }
-figure svg .fill.warm,
-figure svg .fill.force {
+figure > svg .fill.warm,
+figure > svg .fill.force {
   fill: #ffcb71;
 }
-figure svg text.accent,
-figure svg .accent text {
+figure > svg text.accent,
+figure > svg .accent text {
   fill: #9dcbff;
   stroke: none;
 }
-figure svg text.warm,
-figure svg text.force,
-figure svg .warm text,
-figure svg .force text {
+figure > svg text.warm,
+figure > svg text.force,
+figure > svg .warm text,
+figure > svg .force text {
   fill: #ffcb71;
   stroke: none;
 }
-figure svg text.soft,
-figure svg text.axis,
-figure svg text.dash,
-figure svg .soft text,
-figure svg .axis text {
+figure > svg text.soft,
+figure > svg text.axis,
+figure > svg text.dash,
+figure > svg .soft text,
+figure > svg .axis text {
   fill: #a5b5ce;
   stroke: none;
 }
