@@ -70,7 +70,7 @@ class BrownianWidget(QWidget):
         root.setSpacing(12)
 
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setAspectLocked(True)
         self._pw.setMouseEnabled(False, False)
         self._pw.setXRange(-BOX, BOX, padding=0)
@@ -118,7 +118,7 @@ class BrownianWidget(QWidget):
 
         hint = QLabel("Жёлтая точка — пыльца\nСиние — молекулы воды")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet("color:#888; font-style:italic;")
+        hint.setStyleSheet("color:#a5b5ce; font-style:italic;")
         ctrl.addWidget(hint)
 
         ctrl.addStretch()

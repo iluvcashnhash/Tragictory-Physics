@@ -40,7 +40,7 @@ class MagneticFieldWidget(QWidget):
         root.setSpacing(12)
 
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setAspectLocked(True)
         self._pw.setMouseEnabled(False, False)
         self._pw.setXRange(-HALF, HALF, padding=0)

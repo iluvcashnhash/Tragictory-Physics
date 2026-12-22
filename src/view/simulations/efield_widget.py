@@ -48,7 +48,7 @@ class EFieldWidget(QWidget):
 
         # Plot
         self._vb = pg.PlotWidget()
-        self._vb.setBackground("#1e1e2e")
+        self._vb.setBackground("#101d35")
         self._vb.setAspectLocked(True)
         self._vb.setMouseEnabled(False, False)
         self._vb.getAxis("bottom").hide()
@@ -61,7 +61,7 @@ class EFieldWidget(QWidget):
         self._vb.addItem(self._img)
 
         # Colormap: blue → black → red
-        cmap = pg.colormap.get("RdBu", source="matplotlib", skipCache=True)
+        cmap = pg.ColorMap([0, 0.5, 1], ["#469fff", "#101d35", "#ff7768"])
         self._img.setColorMap(cmap)
 
         # Colorbar
@@ -123,7 +123,7 @@ class EFieldWidget(QWidget):
 
         hint = QLabel("φ = k·q₁/r₁ + k·q₂/r₂")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet("color:#888; font-style:italic;")
+        hint.setStyleSheet("color:#a5b5ce; font-style:italic;")
         ctrl.addWidget(hint)
 
         ctrl.addStretch()

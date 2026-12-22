@@ -67,7 +67,7 @@ class PhaseTransitionWidget(QWidget):
 
         # Particle animation
         self._pw_anim = pg.PlotWidget()
-        self._pw_anim.setBackground("#1e1e2e")
+        self._pw_anim.setBackground("#101d35")
         self._pw_anim.setAspectLocked(True)
         self._pw_anim.setMouseEnabled(False, False)
         self._pw_anim.setXRange(-BOX, BOX, padding=0)
@@ -87,7 +87,7 @@ class PhaseTransitionWidget(QWidget):
 
         # Heating curve
         self._pw_curve = pg.PlotWidget()
-        self._pw_curve.setBackground("#1e1e2e")
+        self._pw_curve.setBackground("#101d35")
         self._pw_curve.setLabel("bottom", "Q, кДж/г")
         self._pw_curve.setLabel("left", "T, K")
         self._pw_curve.showGrid(x=True, y=True, alpha=0.25)

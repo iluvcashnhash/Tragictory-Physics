@@ -50,7 +50,7 @@ class ProjectileModel:
         # Solutions: t = 0 (launch) and t = 2 * v0_y / g (landing)
         if v0_y <= 0:
             # If angle is 0 or negative, projectile doesn't go up
-            time_of_flight = 0.001  # Minimal time to avoid division by zero
+            time_of_flight = 0.0  # Launch and landing are at ground level.
         else:
             time_of_flight = 2 * v0_y / gravity
         

@@ -1,119 +1,75 @@
-"""
-Main window module for Tragictory Physics.
+"""Keep the lesson page alive while a native experiment is in the foreground."""
+from pathlib import Path
 
-This module contains the MainWindow class that provides the main UI layout
-with navigation tree and content area using PyQt6.
-"""
-
+from PyQt6.QtCore import QUrl, Qt
+from PyQt6.QtGui import QColor, QIcon, QKeySequence, QShortcut
+from PyQt6.QtWebChannel import QWebChannel
+from PyQt6.QtWebEngineCore import QWebEngineSettings
+from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
-    QMainWindow, QSplitter, QTreeWidget, QTreeWidgetItem,
-    QStackedWidget, QWidget, QVBoxLayout, QLabel, QLineEdit
+    QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
 )
-from PyQt6.QtCore import Qt
+
+ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
 
 class MainWindow(QMainWindow):
-    """Main application window for Tragictory Physics.
-    
-    Provides a split interface with navigation tree on the left and
-    content area on the right using QStackedWidget for different views.
-    """
-    
-    def __init__(self) -> None:
-        """Initialize the main window with UI components."""
+    simulation = None
+
+    def __init__(self, controller):
         super().__init__()
-        
-        # Window properties
         self.setWindowTitle("Tragictory Physics")
-        self.setMinimumSize(1024, 768)
-        
-        # Create central widget and main layout
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-        
-        # Create main layout
-        main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        
-        # Create splitter for navigation and content
-        self.splitter = QSplitter(Qt.Orientation.Horizontal)
-        main_layout.addWidget(self.splitter)
-        
-        # Initialize UI components
-        self._setup_navigation_panel()
-        self._setup_content_panel()
-        
-        # Set initial splitter sizes (30% navigation, 70% content)
-        self.splitter.setSizes([300, 700])
-    
-    def _setup_navigation_panel(self) -> None:
-        """Setup the left navigation panel with search input and tree widget."""
-        # Container widget so search + tree share one splitter slot
-        nav_container = QWidget()
-        nav_container.setMaximumWidth(400)
-        nav_layout = QVBoxLayout(nav_container)
-        nav_layout.setContentsMargins(0, 0, 0, 0)
-        nav_layout.setSpacing(4)
+        self.setWindowIcon(QIcon(str(ASSETS / "mark.svg")))
+        self.setStyleSheet((ASSETS / "style.qss").read_text(encoding="utf-8"))
+        self.resize(1280, 840)
+        self.setMinimumSize(920, 640)
+        self.stack = QStackedWidget()
+        self.setCentralWidget(self.stack)
+        self.web = QWebEngineView()
+        self.stack.addWidget(self.web)
+        self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.web.page().setBackgroundColor(QColor("#080f20"))
+        self.web.settings().setAttribute(
+            QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False
+        )
+        self.channel = QWebChannel(self.web)
+        self.channel.registerObject("lab", controller)
+        self.web.page().setWebChannel(self.channel)
+        self.web.load(QUrl.fromLocalFile(str(ASSETS / "lab/index.html")))
+        QShortcut(QKeySequence("Escape"), self, activated=self.leave_experiment)
 
-        # Search input
-        self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Поиск по темам...")
-        self.search_input.setClearButtonEnabled(True)
-        nav_layout.addWidget(self.search_input)
+    def open_experiment(self, lesson, widget):
+        self.simulation = widget
+        panel = QWidget()
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(28, 22, 28, 22)
+        header = QHBoxLayout()
+        title = QLabel(f"{lesson['grade']} класс   /   {lesson['title']}")
+        title.setTextFormat(Qt.TextFormat.PlainText)
+        title.setWordWrap(True)
+        title.setObjectName("title")
+        header.addWidget(title, 1)
+        for label, page in [("Главная", 0), ("Теория", 1), ("Тест", 3)]:
+            if page == 3 and not lesson["questions"]:
+                continue
+            button = QPushButton(label)
+            button.clicked.connect(lambda _, n=page: self.leave_experiment(n))
+            header.addWidget(button)
+        layout.addLayout(header)
+        layout.addSpacing(14)
+        layout.addWidget(widget, 1)
+        widget.get_back_button().clicked.connect(lambda: self.leave_experiment())
+        self.stack.addWidget(panel)
+        self.stack.setCurrentWidget(panel)
 
-        # Navigation tree
-        self.navigation_tree = QTreeWidget()
-        self.navigation_tree.setHeaderLabel("Навигация")
-        nav_layout.addWidget(self.navigation_tree)
-
-        # Add sample grade items (will be populated from database later)
-        grades = ["7 класс", "8 класс", "9 класс", "10 класс", "11 класс"]
-
-        for grade_text in grades:
-            grade_item = QTreeWidgetItem(self.navigation_tree)
-            grade_item.setText(0, grade_text)
-            grade_item.setData(0, Qt.ItemDataRole.UserRole, None)
-
-            sample_topics = ["Тема 1", "Тема 2", "Тема 3"]
-            for topic_text in sample_topics:
-                topic_item = QTreeWidgetItem(grade_item)
-                topic_item.setText(0, topic_text)
-                topic_item.setData(0, Qt.ItemDataRole.UserRole, None)
-
-        # Add container to splitter (left side)
-        self.splitter.addWidget(nav_container)
-    
-    def _setup_content_panel(self) -> None:
-        """Setup the right content panel with stacked widget."""
-        # Outer stack: welcome (0), theory (1), simulation (2)
-        self.content_stack = QStackedWidget()
-        
-        # Inner stack for simulations (index 2 of content_stack)
-        self.simulation_stack = QStackedWidget()
-        
-        # Add content stack to splitter (right side)
-        self.splitter.addWidget(self.content_stack)
-    
-    def get_navigation_tree(self) -> QTreeWidget:
-        """Get the navigation tree widget.
-        
-        Returns:
-            QTreeWidget: The navigation tree widget.
-        """
-        return self.navigation_tree
-    
-    def get_content_stack(self) -> QStackedWidget:
-        """Get the content stacked widget.
-        
-        Returns:
-            QStackedWidget: The content stacked widget.
-        """
-        return self.content_stack
-
-    def get_simulation_stack(self) -> QStackedWidget:
-        """Get the simulation stacked widget.
-
-        Returns:
-            QStackedWidget: The inner stack that holds all simulation widgets.
-        """
-        return self.simulation_stack
+    def leave_experiment(self, page=1):
+        if self.simulation is None:
+            return
+        panel = self.stack.currentWidget()
+        self.simulation.close()
+        self.simulation = None
+        self.stack.setCurrentWidget(self.web)
+        self.stack.removeWidget(panel)
+        panel.deleteLater()
+        self.web.page().runJavaScript(f"go({page})")
+        self.web.setFocus()

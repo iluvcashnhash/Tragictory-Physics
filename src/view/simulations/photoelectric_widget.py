@@ -64,7 +64,7 @@ class PhotoelectricWidget(QWidget):
 
         # Plot
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setLabel("bottom", "ν, ×10¹⁴ Гц")
         self._pw.setLabel("left", "Eₖ, эВ")
         self._pw.showGrid(x=True, y=True, alpha=0.25)
@@ -139,7 +139,7 @@ class PhotoelectricWidget(QWidget):
 
         hint = QLabel("Eₖ = hν − A_вых")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet("color:#888; font-style:italic;")
+        hint.setStyleSheet("color:#a5b5ce; font-style:italic;")
         ctrl.addWidget(hint)
 
         ctrl.addStretch()
