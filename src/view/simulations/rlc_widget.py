@@ -79,7 +79,7 @@ class RLCWidget(QWidget):
         plot_col.setSpacing(4)
 
         self._pw_q = pg.PlotWidget()
-        self._pw_q.setBackground("#1e1e2e")
+        self._pw_q.setBackground("#101d35")
         self._pw_q.setLabel("left", "q (Кл)")
         self._pw_q.showGrid(x=True, y=True, alpha=0.25)
         self._pw_q.addItem(pg.InfiniteLine(pos=0, angle=0, pen=pg.mkPen("#585b70")))
@@ -90,7 +90,7 @@ class RLCWidget(QWidget):
         plot_col.addWidget(self._pw_q, stretch=1)
 
         self._pw_I = pg.PlotWidget()
-        self._pw_I.setBackground("#1e1e2e")
+        self._pw_I.setBackground("#101d35")
         self._pw_I.setLabel("left", "I (А)")
         self._pw_I.setLabel("bottom", "t (мс)")
         self._pw_I.showGrid(x=True, y=True, alpha=0.25)

@@ -51,7 +51,7 @@ class HookeWidget(QWidget):
 
         # Left: spring animation
         self._pw_spring = pg.PlotWidget()
-        self._pw_spring.setBackground("#1e1e2e")
+        self._pw_spring.setBackground("#101d35")
         self._pw_spring.setAspectLocked(False)
         self._pw_spring.setMouseEnabled(False, False)
         self._pw_spring.setXRange(-3, 3, padding=0)
@@ -71,7 +71,7 @@ class HookeWidget(QWidget):
 
         # Right: F-x graph
         self._pw_graph = pg.PlotWidget()
-        self._pw_graph.setBackground("#1e1e2e")
+        self._pw_graph.setBackground("#101d35")
         self._pw_graph.setLabel("bottom", "x, м")
         self._pw_graph.setLabel("left", "F, Н")
         self._pw_graph.showGrid(x=True, y=True, alpha=0.25)
@@ -136,7 +136,7 @@ class HookeWidget(QWidget):
 
         hint = QLabel("F = k · x")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet("color:#888; font-style:italic; font-size:16px;")
+        hint.setStyleSheet("color:#a5b5ce; font-style:italic; font-size:16px;")
         ctrl.addWidget(hint)
 
         ctrl.addStretch()

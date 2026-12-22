@@ -7,7 +7,8 @@ tables for the physics education application.
 
 import sqlite3
 from pathlib import Path
-from typing import Optional
+import os
+import sys
 
 
 def get_db_path() -> Path:
@@ -16,7 +17,15 @@ def get_db_path() -> Path:
     Returns:
         Path: The path to the SQLite database file.
     """
-    return Path(__file__).parent.parent.parent / "data" / "physics_data.sqlite"
+    override = os.getenv("TRAGICTORY_DATA_DIR")
+    if override:
+        return Path(override) / "physics_data.sqlite"
+    legacy = Path(__file__).resolve().parents[2] / "data" / "physics_data.sqlite"
+    if not getattr(sys, "frozen", False) and legacy.is_file():
+        return legacy
+    from PyQt6.QtCore import QStandardPaths
+    root = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
+    return Path(root) / "Tragictory Physics" / "physics_data.sqlite"
 
 
 def initialize_db() -> None:

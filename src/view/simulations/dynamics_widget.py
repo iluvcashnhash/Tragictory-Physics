@@ -51,7 +51,7 @@ class DynamicsWidget(QWidget):
     def _setup_plot(self, parent_layout: QHBoxLayout) -> None:
         """Create and configure the pyqtgraph PlotWidget."""
         self.plot_widget = pg.PlotWidget()
-        self.plot_widget.setBackground("#1e1e1e")
+        self.plot_widget.setBackground("#101d35")
         self.plot_widget.setAspectLocked(True)
         self.plot_widget.showGrid(x=False, y=False)
         self.plot_widget.hideAxis("bottom")

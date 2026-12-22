@@ -151,3 +151,5 @@ data/*.sqlite3
 assets/temp/
 logs/
 *.log
+
+.superpowers/

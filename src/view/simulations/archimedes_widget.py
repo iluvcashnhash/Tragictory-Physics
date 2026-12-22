@@ -55,7 +55,7 @@ class ArchimedesWidget(QWidget):
 
         # Plot
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setAspectLocked(False)
         self._pw.setMouseEnabled(False, False)
         self._pw.setXRange(-5, 5, padding=0)

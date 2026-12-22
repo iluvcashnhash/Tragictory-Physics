@@ -61,7 +61,7 @@ class FrictionWidget(QWidget):
 
         # Scene
         self._pw_scene = pg.PlotWidget()
-        self._pw_scene.setBackground("#1e1e2e")
+        self._pw_scene.setBackground("#101d35")
         self._pw_scene.setMouseEnabled(False, False)
         self._pw_scene.setXRange(-10, 10, padding=0)
         self._pw_scene.setYRange(-1.5, 3.5, padding=0)
@@ -90,7 +90,7 @@ class FrictionWidget(QWidget):
 
         # v-t graph
         self._pw_v = pg.PlotWidget()
-        self._pw_v.setBackground("#1e1e2e")
+        self._pw_v.setBackground("#101d35")
         self._pw_v.setLabel("left", "v, м/с")
         self._pw_v.setLabel("bottom", "t, с")
         self._pw_v.showGrid(x=True, y=True, alpha=0.25)

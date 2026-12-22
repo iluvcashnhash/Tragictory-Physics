@@ -51,7 +51,7 @@ class PressureWidget(QWidget):
 
         # Left: tank visualisation
         self._pw_tank = pg.PlotWidget()
-        self._pw_tank.setBackground("#1e1e2e")
+        self._pw_tank.setBackground("#101d35")
         self._pw_tank.setMouseEnabled(False, False)
         self._pw_tank.setAspectLocked(False)
         self._pw_tank.setXRange(-3, 3, padding=0)
@@ -82,7 +82,7 @@ class PressureWidget(QWidget):
 
         # Right: p(h) graph
         self._pw_graph = pg.PlotWidget()
-        self._pw_graph.setBackground("#1e1e2e")
+        self._pw_graph.setBackground("#101d35")
         self._pw_graph.setLabel("left", "Глубина h, м")
         self._pw_graph.setLabel("bottom", "p, кПа")
         self._pw_graph.showGrid(x=True, y=True, alpha=0.25)
@@ -137,7 +137,7 @@ class PressureWidget(QWidget):
 
         hint = QLabel("p = p₀ + ρgh")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet("color:#888; font-style:italic; font-size:16px;")
+        hint.setStyleSheet("color:#a5b5ce; font-style:italic; font-size:16px;")
         ctrl.addWidget(hint)
 
         ctrl.addStretch()

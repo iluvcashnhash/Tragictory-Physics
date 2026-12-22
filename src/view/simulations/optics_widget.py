@@ -53,7 +53,7 @@ class OpticsWidget(QWidget):
 
         # ── Plot ──────────────────────────────────────────────────────────────
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setAspectLocked(True)
         self._pw.setMouseEnabled(False, False)
         self._pw.showGrid(x=False, y=False)
@@ -107,8 +107,8 @@ class OpticsWidget(QWidget):
         # Angle arc label
         self._lbl_alpha = pg.TextItem("α", color="#fab387", anchor=(0.5, 0.5))
         self._pw.addItem(self._lbl_alpha)
-        self._lbl_gamma = pg.TextItem("γ", color="#89b4fa", anchor=(0.5, 0.5))
-        self._pw.addItem(self._lbl_gamma)
+        self._gamma_plot = pg.TextItem("γ", color="#89b4fa", anchor=(0.5, 0.5))
+        self._pw.addItem(self._gamma_plot)
 
         # Rays as PlotDataItems
         self._incident_line = self._pw.plot(
@@ -180,7 +180,7 @@ class OpticsWidget(QWidget):
         # Snell reminder
         snell_lbl = QLabel("n₁·sin α = n₂·sin γ")
         snell_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        snell_lbl.setStyleSheet("color: #888; font-style: italic;")
+        snell_lbl.setStyleSheet("color: #a5b5ce; font-style: italic;")
         ctrl.addWidget(snell_lbl)
 
         ctrl.addStretch()
@@ -224,7 +224,7 @@ class OpticsWidget(QWidget):
                 12 * math.sin(alpha_rad / 2),
                 12 * math.cos(alpha_rad / 2),
             )
-            self._lbl_gamma.setPos(0, 0)
+            self._gamma_plot.hide()
         else:
             gamma_rad: float = math.asin(sin_gamma)
             gamma_deg: float = math.degrees(gamma_rad)
@@ -239,7 +239,8 @@ class OpticsWidget(QWidget):
                 14 * math.sin(alpha_rad / 2),
                 14 * math.cos(alpha_rad / 2),
             )
-            self._lbl_gamma.setPos(
+            self._gamma_plot.show()
+            self._gamma_plot.setPos(
                 14 * math.sin(gamma_rad / 2),
                 -14 * math.cos(gamma_rad / 2),
             )

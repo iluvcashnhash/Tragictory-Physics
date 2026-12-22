@@ -69,7 +69,7 @@ class SpringWidget(QWidget):
 
         # Plot
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setLabel("left", "Смещение x, м")
         self._pw.setLabel("bottom", "Время t, с")
         self._pw.setYRange(-1.2, 1.2, padding=0)

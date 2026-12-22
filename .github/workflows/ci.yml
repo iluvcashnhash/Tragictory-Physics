@@ -1,0 +1,57 @@
+name: Physics Lab
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: macOS runner
+        default: macos-latest
+        type: choice
+        options: [macos-latest, macos-15-intel]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ${{ inputs.mac || 'macos-15-intel' }}
+          - windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python build.py
+      - name: Launch from a clean working directory
+        shell: python
+        run: |
+          import pathlib, subprocess, sys, tempfile
+          path = ("TragictoryPhysics.app/Contents/MacOS/TragictoryPhysics"
+                  if sys.platform == "darwin" else "TragictoryPhysics/TragictoryPhysics.exe")
+          exe = pathlib.Path("dist", path).resolve()
+          with tempfile.TemporaryDirectory() as folder:
+              subprocess.run([str(exe), "--smoke-test"], cwd=folder, timeout=100, check=True)
+      - if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/TragictoryPhysics.app dist/TragictoryPhysics-macOS-${{ runner.arch }}.zip
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/TragictoryPhysics -DestinationPath dist/TragictoryPhysics-Windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TragictoryPhysics-${{ runner.os }}
+          path: dist/*.zip
+          retention-days: 7
+          if-no-files-found: error

@@ -75,7 +75,7 @@ class MKTWidget(QWidget):
 
         # ── Plot pane ──────────────────────────────────────────────────────────
         self._plot_widget = pg.PlotWidget()
-        self._plot_widget.setBackground("#1e1e2e")
+        self._plot_widget.setBackground("#101d35")
         self._plot_widget.setAspectLocked(True)
         self._plot_widget.setMouseEnabled(False, False)
         self._plot_widget.showGrid(x=False, y=False)
@@ -152,7 +152,7 @@ class MKTWidget(QWidget):
         # Formula reminder
         formula_lbl = QLabel("P ~ N·T / V²")
         formula_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        formula_lbl.setStyleSheet("color: #888; font-style: italic;")
+        formula_lbl.setStyleSheet("color: #a5b5ce; font-style: italic;")
         ctrl.addWidget(formula_lbl)
 
         ctrl.addStretch()

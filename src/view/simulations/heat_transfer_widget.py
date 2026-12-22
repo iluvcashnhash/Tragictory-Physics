@@ -73,7 +73,7 @@ class HeatTransferWidget(QWidget):
 
         # Temperature profile plot
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setLabel("bottom", "x, м")
         self._pw.setLabel("left", "T, K")
         self._pw.showGrid(x=True, y=True, alpha=0.25)
@@ -82,14 +82,14 @@ class HeatTransferWidget(QWidget):
 
         # Heatmap strip
         self._pw_map = pg.PlotWidget()
-        self._pw_map.setBackground("#1e1e2e")
+        self._pw_map.setBackground("#101d35")
         self._pw_map.setMouseEnabled(False, False)
         self._pw_map.setFixedHeight(60)
         self._pw_map.getAxis("left").hide()
         self._pw_map.getAxis("bottom").hide()
         self._img = pg.ImageItem()
         self._pw_map.addItem(self._img)
-        cmap = pg.colormap.get("plasma", source="matplotlib", skipCache=True)
+        cmap = pg.colormap.get("plasma")
         self._img.setColorMap(cmap)
         plots.addWidget(self._pw_map, stretch=1)
 

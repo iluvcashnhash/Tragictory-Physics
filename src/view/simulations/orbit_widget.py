@@ -114,7 +114,7 @@ class OrbitWidget(QWidget):
         root.setSpacing(12)
 
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setAspectLocked(True)
         self._pw.setMouseEnabled(False, False)
         self._pw.setXRange(-4, 4, padding=0)
@@ -162,7 +162,7 @@ class OrbitWidget(QWidget):
         self._lbl_type.setStyleSheet("font-weight:bold; font-size:14px;")
         self._lbl_ratio = QLabel()
         self._lbl_ratio.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._lbl_ratio.setStyleSheet("color:#888; font-style:italic;")
+        self._lbl_ratio.setStyleSheet("color:#a5b5ce; font-style:italic;")
         info_lay.addWidget(self._lbl_type)
         info_lay.addWidget(self._lbl_ratio)
         ctrl.addWidget(info_box)
@@ -173,7 +173,7 @@ class OrbitWidget(QWidget):
 
         hint = QLabel("v_кр = √2 · v_цирк")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint.setStyleSheet("color:#888; font-style:italic;")
+        hint.setStyleSheet("color:#a5b5ce; font-style:italic;")
         ctrl.addWidget(hint)
 
         ctrl.addStretch()

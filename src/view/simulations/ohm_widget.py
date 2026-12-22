@@ -60,7 +60,7 @@ class OhmWidget(QWidget):
 
         # Circuit diagram (simple rectangle loop)
         self._pw_circ = pg.PlotWidget()
-        self._pw_circ.setBackground("#1e1e2e")
+        self._pw_circ.setBackground("#101d35")
         self._pw_circ.setAspectLocked(True)
         self._pw_circ.setMouseEnabled(False, False)
         self._pw_circ.setXRange(-5, 5, padding=0)
@@ -107,7 +107,7 @@ class OhmWidget(QWidget):
 
         # I-V graph
         self._pw_iv = pg.PlotWidget()
-        self._pw_iv.setBackground("#1e1e2e")
+        self._pw_iv.setBackground("#101d35")
         self._pw_iv.setLabel("bottom", "U, В")
         self._pw_iv.setLabel("left", "I, А")
         self._pw_iv.showGrid(x=True, y=True, alpha=0.25)

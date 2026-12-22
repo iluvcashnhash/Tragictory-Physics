@@ -82,7 +82,7 @@ class PendulumWidget(QWidget):
 
         # Upper: pendulum animation
         self._pw_pend = pg.PlotWidget()
-        self._pw_pend.setBackground("#1e1e2e")
+        self._pw_pend.setBackground("#101d35")
         self._pw_pend.setAspectLocked(True)
         self._pw_pend.setMouseEnabled(False, False)
         self._pw_pend.setXRange(-2.2, 2.2, padding=0)
@@ -112,7 +112,7 @@ class PendulumWidget(QWidget):
 
         # Lower: energy plot
         self._pw_energy = pg.PlotWidget()
-        self._pw_energy.setBackground("#1e1e2e")
+        self._pw_energy.setBackground("#101d35")
         self._pw_energy.setLabel("left", "E, Дж")
         self._pw_energy.setLabel("bottom", "t, с")
         self._pw_energy.showGrid(x=True, y=True, alpha=0.3)

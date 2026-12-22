@@ -70,7 +70,7 @@ class WaveWidget(QWidget):
 
         # Plot
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setLabel("bottom", "x, м")
         self._pw.setLabel("left", "y, м")
         self._pw.setXRange(X_MIN, X_MAX, padding=0)

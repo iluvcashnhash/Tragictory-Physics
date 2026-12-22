@@ -1,42 +1,32 @@
-"""
-Main entry point for Tragictory Physics application.
-
-This module initializes the PyQt6 application, sets up the database,
-and launches the main controller for the physics education software.
-"""
-
+"""Desktop entry point. Resources are relative to the bundle, never the shell."""
+import os
 import sys
+import tempfile
+
 from PyQt6.QtWidgets import QApplication
 
-from src.model import db_setup
 from src.controller.main_controller import MainController
+from src.model import db_setup, seed_data
 
 
-def main() -> None:
-    """Main application entry point."""
-    # Create QApplication instance
+def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Tragictory Physics")
-    
-    # Apply dark theme style sheet
-    try:
-        with open("assets/style.qss", "r", encoding="utf-8") as style_file:
-            app.setStyleSheet(style_file.read())
-    except FileNotFoundError:
-        print("Style file not found, using default theme")
-    except Exception as e:
-        print(f"Error loading style sheet: {e}")
-    
-    # Initialize database
     db_setup.initialize_db()
-    
-    # Create and show main controller
+    seed_data.ensure_course()
     controller = MainController()
     controller.show()
-    
-    # Start the application event loop
-    sys.exit(app.exec())
+    if "--smoke-test" in sys.argv:
+        from src.smoke import check_package
+        check_package(app, controller)
+    result = app.exec()
+    controller.db_manager.close()
+    return result
 
 
 if __name__ == "__main__":
-    main()
+    if "--smoke-test" in sys.argv:
+        with tempfile.TemporaryDirectory() as folder:
+            os.environ["TRAGICTORY_DATA_DIR"] = folder
+            sys.exit(main())
+    sys.exit(main())

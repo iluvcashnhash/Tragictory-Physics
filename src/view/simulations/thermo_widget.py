@@ -63,7 +63,7 @@ class ThermoWidget(QWidget):
 
         # Plot
         self._pw = pg.PlotWidget()
-        self._pw.setBackground("#1e1e2e")
+        self._pw.setBackground("#101d35")
         self._pw.setLabel("bottom", "V, дм³")
         self._pw.setLabel("left", "p, кПа")
         self._pw.showGrid(x=True, y=True, alpha=0.25)
