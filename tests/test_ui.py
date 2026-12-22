@@ -16,6 +16,7 @@ from src.model.content import CONTENT_REGISTRY
 from src.model.database import connect
 from src.model.experiments import EXPERIMENTS
 from src.view.bench import ExperimentBench
+from src.view.guide import Explanation, StepGuide
 from src.view.journal import Journal
 
 
@@ -45,6 +46,28 @@ class ExperimentTest(WidgetCase):
         self.assertTrue(bench.timer.isActive())
         bench.close()
         self.assertFalse(bench.timer.isActive())
+
+
+class GuideTest(WidgetCase):
+    experiment = EXPERIMENTS["mechanics.ballistics"]
+
+    def test_steps(self):
+        guide = StepGuide(self.experiment)
+        self.addCleanup(guide.deleteLater)
+        self.assertIn(self.experiment.steps[0], guide.step.text())
+        self.assertFalse(guide.previous.isEnabled())
+        for _ in self.experiment.steps:
+            guide.next.click()
+        self.assertIn(self.experiment.steps[-1], guide.step.text())
+        self.assertFalse(guide.next.isEnabled())
+
+    def test_result_waits_for_the_reader(self):
+        page = Explanation(self.experiment)
+        self.addCleanup(page.deleteLater)
+        self.assertTrue(page.result.isHidden())
+        page.reveal.click()
+        self.assertFalse(page.result.isHidden())
+        self.assertTrue(page.reveal.isHidden())
 
 
 class JournalTest(WidgetCase):
@@ -156,6 +179,14 @@ class LabTest(WidgetCase):
 
 
 class NavigationTest(LabTest):
+    def prepare(self):
+        """A topic of the reader's own is the only one without an experiment."""
+        conn = connect()
+        with conn:
+            conn.execute("INSERT INTO topics (grade_id, title) "
+                         "SELECT id, 'Моя заметка' FROM grades WHERE number = 13")
+        conn.close()
+
     def test_pages_and_search(self):
         self.assertEqual(self.js("document.querySelectorAll('.card').length"),
                          sum(x["grade"] == 10 for x in CONTENT_REGISTRY))
@@ -199,8 +230,7 @@ class NavigationTest(LabTest):
         bench.start()
         QTest.qWait(50)
         bench.back.click()
-        self.lesson("Инерция и масса")
-        self.js("go('experiment')")
+        self.js("current=topics.find(t=>!t.slug);go('experiment')")
         QTest.qWait(100)
         self.assertIsNone(self.window.bench)
         for lesson in self.controller.lessons.values():

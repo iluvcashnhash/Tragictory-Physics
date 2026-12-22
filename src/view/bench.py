@@ -153,8 +153,12 @@ class ExperimentBench(QWidget):
         reset = QPushButton("Сбросить")
         reset.clicked.connect(self.reset)
         self.back = QPushButton("←  К теории")
-        for button in (self.play, self.record, reset, self.back):
-            side.addWidget(button)
+        side.addWidget(self.play)
+        side.addWidget(self.record)
+        row = QHBoxLayout()
+        row.addWidget(reset)
+        row.addWidget(self.back)
+        side.addLayout(row)
 
     def values(self) -> dict[str, float]:
         return {key: control.value() for key, control in self.controls.items()}

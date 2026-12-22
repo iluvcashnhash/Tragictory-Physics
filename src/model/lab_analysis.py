@@ -77,6 +77,9 @@ def format_number(value: float | None, digits: int = 4) -> str:
     """Short decimal with a comma, suitable for the table and for re-reading."""
     if value is None or not math.isfinite(value):
         return "—"
+    if 1e4 <= abs(value) < 1e7:
+        # Four significant digits, but written out: 12 340 rather than 1,234·10^4.
+        return f"{float(f'{value:.{digits}g}'):,.0f}".replace(",", "\u00a0")
     return f"{value:.{digits}g}".replace(".", ",").replace("e", "·10^").replace("^+", "^").replace("^0", "^")\
         .replace("^-0", "^-")
 
