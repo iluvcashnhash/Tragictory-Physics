@@ -25,6 +25,14 @@ class WidgetCase(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication(["lab-test"])
 
+    def until(self, condition, what):
+        """Wait for an event itself: a fixed pause is too short on a busy machine."""
+        for _ in range(1000):
+            if condition():
+                return
+            QTest.qWait(10)
+        self.fail(f"не дождались: {what}")
+
 
 class ExperimentTest(WidgetCase):
     def test_bench_records_measurements(self):
@@ -127,7 +135,7 @@ class JournalTest(WidgetCase):
             journal.add_row(["", "1·10^200", x])
         journal.table.item(1, 1).setText("-3·10^300")
         journal.conclusion.setPlainText("вывод")
-        QTest.qWait(500)
+        self.until(lambda: saved and saved[-1]["conclusion"], "сохранение журнала")
         self.assertEqual(saved[-1]["conclusion"], "вывод")
 
     def test_open_editor_is_committed(self):
@@ -239,11 +247,11 @@ class NavigationTest(LabTest):
     def test_experiments(self):
         self.lesson("Баллистическое движение")
         self.js("go('experiment')")
-        QTest.qWait(250)
+        self.until(lambda: self.window.bench, "открытие опыта")
         bench = self.window.bench
         self.assertAlmostEqual(bench.run.results["L"], 63.71, places=1)
         bench.controls["angle"].set_value(30)
-        QTest.qWait(80)
+        self.until(lambda: not bench.debounce.isActive(), "пересчёт модели")
         self.assertLess(bench.run.results["L"], 60)
         bench.start()
         QTest.qWait(50)
@@ -298,7 +306,8 @@ class PracticeTest(LabTest):
             self.wait(f"document.querySelector('.feedback').classList.contains('{status}')")
         self.js("document.querySelector('.hint').click();document.querySelector('.solution').click()")
         self.assertTrue(self.js("!!document.querySelector('.help .katex')"))
-        QTest.qWait(100)
+        self.until(lambda: sum(x["solved"] for items in self.controller.repository.progress().values()
+                               for x in items.values()) == 2, "сохранение ответов")
         self.close()
         self.open()
         self.assertEqual(self.js("resume.title"), self.title)
