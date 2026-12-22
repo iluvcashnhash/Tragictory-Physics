@@ -27,6 +27,12 @@ def question_key(text: str) -> str:
     return "q:" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+def _items(details: dict, name: str, kind: type) -> list:
+    """List from a stored lesson without elements of an unexpected type."""
+    value = details.get(name)
+    return [item for item in value if isinstance(item, kind)] if isinstance(value, list) else []
+
+
 class MainController(QObject):
     def __init__(self):
         super().__init__()
@@ -46,10 +52,16 @@ class MainController(QObject):
         for question in questions:
             question["key"] = question_key(question["question_text"])
         problems = []
-        for problem in details.get("problems", []):
-            item = {**problem, "key": f"p:{problem['id']}"}
-            self.answers[key, item["key"]] = (
-                item.pop("answer"), item.pop("tolerance", DEFAULT_TOLERANCE))
+        for problem in _items(details, "problems", dict):
+            try:
+                item = {**problem, "key": f"p:{problem['id']}", "text": str(problem["text"]),
+                        "solution": str(problem["solution"]),
+                        "hints": [str(hint) for hint in problem.get("hints", [])]}
+                expected = float(item.pop("answer")), float(item.pop("tolerance", DEFAULT_TOLERANCE))
+            except (KeyError, TypeError, ValueError):
+                logging.getLogger(__name__).warning("Пропущена повреждённая задача в теме %s", key)
+                continue
+            self.answers[key, item["key"]] = expected
             problems.append(item)
         guide = GUIDES.get(topic["title"])
         entry = BY_SLUG.get(slug)
@@ -62,9 +74,9 @@ class MainController(QObject):
             "theory": self.db_manager.get_theory_for_topic(key).get("content_html") or "",
             "formulas": self.db_manager.get_formulas_for_topic(key),
             "questions": questions, "problems": problems,
-            "prerequisites": details.get("prerequisites", []),
-            "outcomes": details.get("outcomes", []),
-            "examples": details.get("examples", []),
+            "prerequisites": _items(details, "prerequisites", str),
+            "outcomes": _items(details, "outcomes", str),
+            "examples": _items(details, "examples", dict),
         }
 
     def snapshot(self) -> dict:
@@ -113,15 +125,18 @@ class MainController(QObject):
 
     @pyqtSlot(int, str, str, result=str)
     def solve(self, key, item, text):
-        """Check a typed number: ``right``, ``wrong`` or ``invalid``."""
+        """Check a typed number: ``right``, ``wrong`` or ``invalid``.
+
+        ``-unsaved`` is appended when the attempt could not be stored.
+        """
         if (key, item) not in self.answers:
             return "invalid"
         value = parse_number(text)
         if value is None:
             return "invalid"
         correct = is_correct(self.answers[key, item][0], value, self.answers[key, item][1])
-        self._save(self.db_manager.record_attempt, key, item, correct)
-        return "right" if correct else "wrong"
+        stored = self._save(self.db_manager.record_attempt, key, item, correct)
+        return ("right" if correct else "wrong") + ("" if stored else "-unsaved")
 
     @pyqtSlot(int)
     def experiment(self, key):
@@ -131,8 +146,8 @@ class MainController(QObject):
         journal = None
         if lesson["title"] in GUIDES:
             journal = Journal(GUIDES[lesson["title"]], self.db_manager.load_report(key))
-            journal.changed.connect(
-                lambda report: self._save(self.db_manager.save_report, key, report))
+            journal.changed.connect(lambda report: journal.show_saved(
+                self._save(self.db_manager.save_report, key, report)))
         self.main_window.open_experiment(lesson, get_simulation_widget(lesson["title"]), journal)
 
     def show(self):

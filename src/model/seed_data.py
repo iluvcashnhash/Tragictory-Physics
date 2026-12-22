@@ -34,9 +34,9 @@ def _stored_fingerprint(conn: sqlite3.Connection, topic_id: int) -> str:
         "SELECT title, is_simulation_available, details_json FROM topics WHERE id = ?",
         (topic_id,)).fetchone()
     theory = conn.execute("SELECT content_html FROM theory_blocks WHERE topic_id = ? ORDER BY id",
-                          (topic_id,)).fetchone()
+                          (topic_id,)).fetchall()
     return lesson_fingerprint(
-        title, simulation, theory[0] if theory else "",
+        title, simulation, "\x1e".join(block or "" for block, in theory),
         conn.execute("SELECT formula_latex, description FROM formulas "
                      "WHERE topic_id = ? ORDER BY id", (topic_id,)),
         conn.execute("SELECT question_text, options_json, correct_index, explanation "
@@ -47,14 +47,14 @@ def _stored_fingerprint(conn: sqlite3.Connection, topic_id: int) -> str:
 def _write(conn: sqlite3.Connection, topic_id: int | None, grade_id: int, rows: tuple) -> int:
     """Insert a lesson, or replace the content of an existing topic."""
     title, simulation, theory, formulas, questions, details = rows
-    values = (grade_id, title, simulation, details)
     if topic_id is None:
         topic_id = conn.execute(
             "INSERT INTO topics (grade_id, title, is_simulation_available, details_json) "
-            "VALUES (?, ?, ?, ?)", values).lastrowid
+            "VALUES (?, ?, ?, ?)", (grade_id, title, simulation, details)).lastrowid
     else:
-        conn.execute("UPDATE topics SET grade_id = ?, title = ?, is_simulation_available = ?, "
-                     "details_json = ? WHERE id = ?", (*values, topic_id))
+        # The level stays as it is: the reader may have moved the lesson.
+        conn.execute("UPDATE topics SET title = ?, is_simulation_available = ?, details_json = ? "
+                     "WHERE id = ?", (title, simulation, details, topic_id))
         for table in ("theory_blocks", "formulas", "questions"):
             conn.execute(f"DELETE FROM {table} WHERE topic_id = ?", (topic_id,))
     conn.execute("INSERT INTO theory_blocks (topic_id, content_html) VALUES (?, ?)",
@@ -66,24 +66,43 @@ def _write(conn: sqlite3.Connection, topic_id: int | None, grade_id: int, rows: 
     return topic_id
 
 
-def _find_legacy(conn: sqlite3.Connection, slug: str, lesson: dict) -> tuple[int, str] | None:
-    """Find a lesson delivered by 0.1, which kept no record of deliveries.
+def _legacy_lessons(conn: sqlite3.Connection, lessons: list[dict]) -> dict[str, tuple[int, str]]:
+    """Recognise lessons delivered by 0.1, which kept no record of deliveries.
 
-    An untouched lesson is recognised by its fingerprint, an edited one by its
-    title, and a renamed one by the rest of its content.
+    0.1 wrote all its lessons at once, so their ids follow the order of
+    ``LEGACY_FINGERPRINTS``. In such a database a lesson is known by its id even
+    after it was renamed, moved or deleted. Databases with another history (for
+    example, seeded by a development build with fewer lessons) are matched by
+    title or, for a renamed lesson, by the rest of its content.
+
+    Returns:
+        ``{slug: (topic id, original fingerprint)}``; a missing topic means that
+        the reader deleted the lesson.
     """
-    if slug not in LEGACY_FINGERPRINTS:
-        return None
-    expected = LEGACY_FINGERPRINTS[slug]
-    taken = {row[0] for row in conn.execute("SELECT topic_id FROM course_items")}
-    for topic_id, title in conn.execute(
-            "SELECT topics.id, title FROM topics JOIN grades ON grades.id = grade_id "
-            "WHERE number = ? ORDER BY topics.id", (lesson["grade"],)).fetchall():
-        if topic_id in taken:
-            continue
-        if title == lesson["title"] or _with_title(conn, topic_id, lesson["title"]) == expected:
-            return topic_id, expected
-    return None
+    titles = {BY_TITLE[x["title"]].slug: x["title"] for x in lessons}
+    topics = conn.execute("SELECT id, title FROM topics ORDER BY id").fetchall()
+    expected_ids = {slug: i for i, slug in enumerate(LEGACY_FINGERPRINTS, 1)}
+    slug_by_title = {title: slug for slug, title in titles.items() if slug in expected_ids}
+    highest = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'topics'").fetchone()
+    in_place = [expected_ids[slug_by_title[title]] == topic_id
+                for topic_id, title in topics if title in slug_by_title]
+    if in_place and all(in_place) and highest and highest[0] >= len(expected_ids):
+        return {slug: (expected_ids[slug], mark) for slug, mark in LEGACY_FINGERPRINTS.items()}
+
+    found = {}
+    free = dict(topics)
+    for match in (lambda topic_id, title, slug: title == titles[slug],
+                  lambda topic_id, title, slug:
+                  _with_title(conn, topic_id, titles[slug]) == LEGACY_FINGERPRINTS[slug]):
+        for slug, mark in LEGACY_FINGERPRINTS.items():
+            if slug in found or slug not in titles:
+                continue
+            for topic_id, title in free.items():
+                if match(topic_id, title, slug):
+                    found[slug] = topic_id, mark
+                    del free[topic_id]
+                    break
+    return found
 
 
 def _with_title(conn: sqlite3.Connection, topic_id: int, title: str) -> str:
@@ -108,21 +127,20 @@ def ensure_course() -> None:
         delivered = {slug: (topic, mark) for slug, topic, mark in
                      conn.execute("SELECT slug, topic_id, fingerprint FROM course_items")}
         existing = {row[0] for row in conn.execute("SELECT id FROM topics")}
+        if existing and not delivered:
+            delivered = _legacy_lessons(conn, CONTENT_REGISTRY)
         lessons = sorted(CONTENT_REGISTRY, key=lambda x: POSITION[BY_TITLE[x["title"]].slug])
         for lesson in lessons:
             slug = BY_TITLE[lesson["title"]].slug
             rows = _rows(lesson)
             shipped = lesson_fingerprint(*rows)
             known = delivered.get(slug)
-            if known is None and existing:
-                known = _find_legacy(conn, slug, lesson)
             topic_id = None
             if known:
                 topic_id, mark = known
-                if topic_id not in existing:
-                    continue
-                if mark == shipped or _stored_fingerprint(conn, topic_id) != mark:
-                    # Up to date, or edited: an edited lesson never matches its old mark.
+                if (topic_id not in existing or mark == shipped
+                        or _stored_fingerprint(conn, topic_id) != mark):
+                    # Deleted, up to date, or edited: an edited lesson never matches its old mark.
                     conn.execute("INSERT OR IGNORE INTO course_items VALUES (?, ?, ?)",
                                  (slug, topic_id, mark))
                     continue

@@ -98,8 +98,11 @@ function problemCard(topic, problem, number) {
   if (state(topic, problem)?.solved) feedback.innerHTML = "<p>Уже решена.</p>";
   card.querySelector("form").onsubmit = (event) => {
     event.preventDefault();
-    lab.solve(topic.id, problem.key, card.querySelector("input").value, (result) => {
-      if (result !== "invalid") remember(topic, problem, result === "right");
+    lab.solve(topic.id, problem.key, card.querySelector("input").value, (reply) => {
+      const [result, unsaved] = reply.split("-");
+      if (unsaved) saved(false);
+      else if (result !== "invalid")
+        remember(topic, problem, result === "right");
       show(result);
     });
   };

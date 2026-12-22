@@ -1,13 +1,14 @@
 """Drive the real window: pages, answers, experiments and the journal."""
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QLineEdit
 
 from src.controller.main_controller import MainController
 from src.model import db_setup, seed_data
@@ -88,6 +89,34 @@ class JournalTest(WidgetCase):
         again.remove_rows()
         self.assertEqual(again.table.rowCount(), 2)
 
+    def test_extreme_numbers_do_not_stop_saving(self):
+        journal = self.journal({})
+        saved = []
+        journal.changed.connect(saved.append)
+        for x in ("1", "2", "3"):
+            journal.add_row([x, "1·10^200"])
+        journal.table.item(1, 1).setText("-3·10^300")
+        journal.conclusion.setPlainText("вывод")
+        QTest.qWait(500)
+        self.assertEqual(saved[-1]["conclusion"], "вывод")
+
+    def test_open_editor_is_committed(self):
+        journal = self.journal({"rows": [{"x": "1", "F": "2"}]})
+        saved = []
+        journal.changed.connect(saved.append)
+        journal.show()
+        journal.table.editItem(journal.table.item(0, 1))
+        QTest.keyClicks(journal.table.viewport().findChild(QLineEdit), "7,5")
+        journal.close()
+        self.assertEqual(saved[-1]["rows"][0]["F"], "7,5")
+
+    def test_untouched_journal_is_not_saved(self):
+        journal = self.journal({})
+        saved = []
+        journal.changed.connect(saved.append)
+        journal.close()
+        self.assertEqual(saved, [])
+
     def test_malformed_report_opens_empty(self):
         for report in ({"rows": 5}, {"rows": ["x"], "axes": 3}, {"axes": [["?", "?"], [1, 2]]}):
             with self.subTest(report=report):
@@ -155,14 +184,16 @@ class NavigationTest(LabTest):
                          sum(x["has_simulation"] for x in CONTENT_REGISTRY))
 
     def test_every_lesson_renders(self):
-        self.assertEqual(self.js("""
-            topics.flatMap(t => ['theory','examples','quiz','problems'].filter(p => {
-                openLesson(t, 'theory');
-                if (!available(p)) return false;
-                go(p);
-                return document.querySelector('.katex-error') || /\\\\[()\\[\\]]/.test(main.innerText);
-            }).map(p => t.title + ': ' + p))
-        """), [])
+        for index in range(self.js("topics.length")):
+            self.assertEqual(self.js(f"""
+                (t => ['theory','examples','quiz','problems'].filter(p => {{
+                    openLesson(t, 'theory');
+                    if (!available(p)) return false;
+                    go(p);
+                    return document.querySelector('.katex-error')
+                        || /\\\\[()\\[\\]]/.test(main.innerText);
+                }}).map(p => t.title + ': ' + p))(topics[{index}])
+            """), [])
 
     def test_experiments(self):
         self.lesson("Баллистическое движение")
@@ -233,6 +264,31 @@ class PracticeTest(LabTest):
 
     def test_page_never_receives_answers(self):
         self.assertFalse(self.js("topics.some(t => t.problems.some(p => 'answer' in p))"))
+
+
+    def test_failed_save_is_reported(self):
+        self.lesson(self.title, "problems")
+        with patch.object(self.controller.db_manager, "record_attempt",
+                          side_effect=sqlite3.OperationalError("disk full")), \
+                self.assertLogs("src.controller.main_controller", "ERROR"):
+            self.js("""(f => { f.querySelector('input').value = '1125'; f.requestSubmit(); })(
+                document.querySelector('.task form'))""")
+            self.wait("!!document.querySelector('.unsaved')")
+        self.assertEqual(self.js("solvedCount(current)"), 0)
+
+
+class DamagedDetailsTest(LabTest):
+    def prepare(self):
+        conn = get_connection()
+        with conn:
+            conn.execute("UPDATE topics SET details_json = ? WHERE title = 'Законы Ньютона'", (json.dumps(
+                {"problems": [{"text": "без id"}, 5, {"id": "ok", "text": "т", "answer": 1, "solution": ""}],
+                 "examples": "x", "outcomes": [1]}),))
+        conn.close()
+
+    def test_only_damaged_problems_are_dropped(self):
+        self.lesson("Законы Ньютона", "problems")
+        self.assertEqual(self.js("document.querySelectorAll('.task').length"), 1)
 
 
 class HostileContentTest(LabTest):

@@ -83,6 +83,21 @@ class NewCourseTest(CourseCase):
         self.assertEqual(self.one(theory, self.topic("Сила трения"))[0], "моё")
         self.assertEqual(self.one("SELECT topic_id, item_key FROM attempts"), (topic, "p:x"))
 
+    def test_reader_additions_block_the_update(self):
+        seed_data.ensure_course()
+        topic = self.topic("Законы Ньютона")
+        self.edit("INSERT INTO theory_blocks (topic_id, content_html) VALUES (?, 'заметка')", topic)
+        moved = self.topic("Сила трения")
+        self.edit("UPDATE topics SET grade_id=(SELECT id FROM grades WHERE number=8) WHERE id=?", moved)
+        release = copy.deepcopy(CONTENT_REGISTRY)
+        for lesson in release:
+            lesson["theory"] += "<p>Новое</p>"
+        with patch.object(seed_data, "CONTENT_REGISTRY", release):
+            seed_data.ensure_course()
+        self.assertEqual(self.one("SELECT COUNT(*) FROM theory_blocks WHERE topic_id=?", topic)[0], 2)
+        self.assertEqual(self.one("SELECT number FROM topics JOIN grades ON grades.id=grade_id "
+                                  "WHERE topics.id=?", moved)[0], 8)
+
     def test_damaged_question_does_not_block_course(self):
         seed_data.ensure_course()
         self.edit("UPDATE questions SET options_json='broken' WHERE topic_id=1")
@@ -108,13 +123,29 @@ class UpgradeTest(CourseCase):
         db.execute("UPDATE topics SET title='Ньютон по-моему' WHERE title='Законы Ньютона'")
         grade = db.execute("SELECT id FROM grades WHERE number=7").fetchone()[0]
         db.execute("INSERT INTO topics (grade_id, title) VALUES (?, 'Собственная тема')", (grade,))
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("DELETE FROM topics WHERE title='Атмосферное давление'")
+        db.execute("UPDATE topics SET grade_id=(SELECT id FROM grades WHERE number=8) "
+                   "WHERE title='Фотоэффект и уравнение Эйнштейна'")
+        db.execute("UPDATE topics SET title='Моя статика' WHERE title='Статика и условия равновесия'")
+        db.execute("UPDATE theory_blocks SET content_html='своё' WHERE topic_id="
+                   "(SELECT id FROM topics WHERE title='Моя статика')")
+        self.change(db)
         db.commit()
         db.close()
+
+    def change(self, db):
+        """Hook for a different history of the same database."""
 
     def test_upgrade(self):
         untouched = self.topic("Баллистическое движение")
         seed_data.ensure_course()
-        self.assertEqual(self.one("SELECT COUNT(*) FROM topics")[0], SHIPPED + 1)
+        # One lesson of the reader's own, one deleted by the reader.
+        self.assertEqual(self.one("SELECT COUNT(*) FROM topics")[0], SHIPPED)
+        self.assertIsNone(self.one("SELECT 1 FROM topics WHERE title='Атмосферное давление'"))
+        self.assertIsNone(self.one("SELECT 1 FROM topics WHERE title='Статика и условия равновесия'"))
+        self.assertEqual(self.one("SELECT COUNT(*), MAX(number) FROM topics JOIN grades "
+                                  "ON grades.id=grade_id WHERE title LIKE 'Фотоэффект%'"), (1, 8))
         self.assertEqual(self.topic("Баллистическое движение"), untouched)
         self.assertNotEqual(self.one("SELECT details_json FROM topics WHERE id=?", untouched)[0], "")
         self.assertEqual(self.one("SELECT content_html FROM theory_blocks WHERE topic_id=?",
@@ -126,5 +157,26 @@ class UpgradeTest(CourseCase):
     def test_backup_holds_the_original(self):
         backup = sqlite3.connect(self.path.with_name("physics_data.v1.sqlite"))
         self.addCleanup(backup.close)
-        self.assertEqual(backup.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 43)
+        self.assertEqual(backup.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 42)
         self.assertEqual(backup.execute("PRAGMA user_version").fetchone()[0], 0)
+
+
+class PartialUpgradeTest(UpgradeTest):
+    """A development database seeded before all 42 lessons were written."""
+
+    def prepare(self):
+        db = sqlite3.connect(self.path)
+        db.executescript(gzip.decompress(FIXTURE.read_bytes()).decode("utf-8"))
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("DELETE FROM topics WHERE id > 10")
+        db.execute("UPDATE sqlite_sequence SET seq=10 WHERE name='topics'")
+        db.commit()
+        db.close()
+
+    def test_upgrade(self):
+        seed_data.ensure_course()
+        self.assertEqual(self.one("SELECT COUNT(*), COUNT(DISTINCT title) FROM topics"),
+                         (SHIPPED, SHIPPED))
+
+    def test_backup_holds_the_original(self):
+        self.assertTrue(self.path.with_name("physics_data.v1.sqlite").exists())

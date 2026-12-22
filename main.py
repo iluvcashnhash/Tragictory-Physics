@@ -1,9 +1,10 @@
 """Desktop entry point. Resources are relative to the bundle, never the shell."""
 import os
+import sqlite3
 import sys
 import tempfile
 
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from src.controller.main_controller import MainController
 from src.model import db_setup, seed_data
@@ -22,9 +23,17 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Tragictory Physics")
     app.setApplicationVersion(__version__)
-    db_setup.initialize_db()
-    seed_data.ensure_course()
-    controller = MainController()
+    try:
+        db_setup.initialize_db()
+        seed_data.ensure_course()
+        controller = MainController()
+    except (OSError, sqlite3.Error) as error:
+        if "--smoke-test" in sys.argv:
+            raise
+        QMessageBox.critical(None, "Tragictory Physics", (
+            f"Не удалось открыть базу курса:\n{db_setup.get_db_path()}\n\n{error}\n\n"
+            "Проверьте место на диске и доступ к папке. Ваши записи не изменены."))
+        return 1
     controller.show()
     if "--smoke-test" in sys.argv:
         from src.smoke import check_package

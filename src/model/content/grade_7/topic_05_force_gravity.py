@@ -23,10 +23,10 @@ THEORY = r"""
 <h3>Сила тяжести и вес — не одно и то же</h3>
 <figure><svg viewBox="0 0 420 200">
 <path class="axis" d="M20 140 L180 140"/><rect class="fill" x="65" y="80" width="70" height="60"/>
-<path class="force" d="M100 110 L100 180" marker-end="url(#arrow-warm)"/>
-<text x="108" y="178">F = mg</text><text x="30" y="24">Сила тяжести</text><text x="30" y="42">приложена к телу</text>
+<path class="force" d="M100 110 L100 160" marker-end="url(#arrow-warm)"/>
+<text x="108" y="165">F = mg</text><text x="30" y="24">Сила тяжести</text><text x="30" y="42">приложена к телу</text>
 <path class="axis" d="M240 140 L400 140"/><rect class="fill" x="285" y="80" width="70" height="60"/>
-<path class="force" d="M320 140 L320 185" marker-end="url(#arrow-warm)"/>
+<path class="force" d="M320 140 L320 190" marker-end="url(#arrow-warm)"/>
 <text x="328" y="180">P</text><text x="250" y="24">Вес</text><text x="250" y="42">приложен к опоре</text>
 </svg><figcaption>Если тело и опора неподвижны, эти силы равны по модулю, но действуют на разные тела.</figcaption></figure>
 <p><b>Вес</b> \(P\) — сила, с которой тело давит на опору или растягивает подвес. У неподвижного тела \(P=mg\). Если опоры нет, веса тоже нет: в свободном полёте наступает невесомость. Сила тяжести при этом никуда не исчезает.</p>

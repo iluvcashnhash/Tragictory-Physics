@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from .journal import Journal
+from .journal import MAX_ROWS, Journal
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
@@ -70,8 +70,8 @@ class MainWindow(QMainWindow):
             tabs.addTab(journal, "Задание и журнал")
             if hasattr(widget, "measured"):
                 widget.measured.connect(journal.add_measurement)
-                widget.measured.connect(lambda _: tabs.setTabText(
-                    1, f"Задание и журнал · {journal.table.rowCount()}"))
+                widget.measured.connect(lambda _: tabs.setTabText(1, "Задание и журнал · " + (
+                    "нет места" if journal.table.rowCount() >= MAX_ROWS else str(journal.table.rowCount()))))
             layout.addWidget(tabs, 1)
         widget.get_back_button().clicked.connect(lambda: self.leave_experiment())
         self.stack.addWidget(panel)

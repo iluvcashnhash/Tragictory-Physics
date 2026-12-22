@@ -1,7 +1,8 @@
 """Laboratory journal: assignment, table, straightened graph and conclusion."""
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QPushButton,
+    QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit,
+    QPushButton,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 import pyqtgraph as pg
@@ -27,6 +28,7 @@ class Journal(QWidget):
         self._build()
         self._load(report)
         self._loading = False
+        self._saved = self.report()
         self.saver = QTimer(self)
         self.saver.setSingleShot(True)
         self.saver.setInterval(400)
@@ -68,6 +70,11 @@ class Journal(QWidget):
             row.addWidget(button)
         left.addLayout(row)
 
+        self.warning = QLabel("Не удалось сохранить журнал. Проверьте место на диске и доступ к папке программы.")
+        self.warning.setObjectName("note")
+        self.warning.setWordWrap(True)
+        self.warning.hide()
+        right.addWidget(self.warning)
         axes = QHBoxLayout()
         self.axes = []
         for name in ("Вертикально", "Горизонтально"):
@@ -160,12 +167,24 @@ class Journal(QWidget):
 
     def _edited(self, *_) -> None:
         if not self._loading:
-            self.analyse()
             self.saver.start()
+            self.analyse()
 
     def save(self) -> None:
+        """Commit the cell being edited and hand the report over if it changed."""
+        for editor in self.table.viewport().findChildren(QLineEdit):
+            self.table.commitData(editor)
         self.saver.stop()
-        self.changed.emit(self.report())
+        report = self.report()
+        if report != self._saved:
+            self._saved = report
+            self.changed.emit(report)
+
+    def show_saved(self, ok: bool) -> None:
+        """Tell the reader when the report could not be written."""
+        self.warning.setVisible(not ok)
+        if not ok:
+            self._saved = None
 
     def _axis_values(self, axis) -> list[float | None]:
         column, function = axis
@@ -205,6 +224,5 @@ class Journal(QWidget):
         self.summary.setText("     ".join(text))
 
     def closeEvent(self, event) -> None:
-        if self.saver.isActive():
-            self.save()
+        self.save()
         super().closeEvent(event)

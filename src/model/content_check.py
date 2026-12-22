@@ -185,6 +185,8 @@ def latex_issues(formulas: list[str]) -> list[str]:
 def main(slugs: list[str]) -> int:
     from .content import CONTENT_REGISTRY
 
+    # Windows consoles with a legacy code page cannot print every symbol.
+    sys.stdout.reconfigure(errors="replace")
     lessons = {BY_TITLE[x["title"]].slug if x["title"] in BY_TITLE else x["title"]: x
                for x in CONTENT_REGISTRY}
     failed = False

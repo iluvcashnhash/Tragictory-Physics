@@ -43,11 +43,18 @@ def fit_line(x, y) -> Fit:
         ValueError: with a message for the reader when a line cannot be drawn.
     """
     x, y = np.asarray(x, float), np.asarray(y, float)
+    with np.errstate(over="ignore", invalid="ignore"):
+        return _fit(x, y)
+
+
+def _fit(x: np.ndarray, y: np.ndarray) -> Fit:
     if len(x) < 2:
         raise ValueError("Для прямой нужны хотя бы две точки.")
     spread = ((x - x.mean()) ** 2).sum()
     if spread <= 1e-20 * max(1e-280, (x**2).sum()):
         raise ValueError("Измените величину по горизонтальной оси: сейчас все значения одинаковы.")
+    if not (np.isfinite(spread) and np.isfinite(((y - y.mean()) ** 2).sum())):
+        raise ValueError("Числа слишком велики для построения прямой.")
     slope = ((x - x.mean()) * (y - y.mean())).sum() / spread
     intercept = y.mean() - slope * x.mean()
     if len(x) < 3:
@@ -60,7 +67,10 @@ def fit_line(x, y) -> Fit:
 def mean_and_error(values) -> tuple[float, float | None]:
     """Mean and its standard error, or None for a single value."""
     values = list(values)
-    return fmean(values), stdev(values) / math.sqrt(len(values)) if len(values) > 1 else None
+    try:
+        return fmean(values), stdev(values) / math.sqrt(len(values)) if len(values) > 1 else None
+    except OverflowError:
+        return math.nan, None
 
 
 def format_number(value: float | None, digits: int = 4) -> str:
@@ -73,7 +83,7 @@ def format_number(value: float | None, digits: int = 4) -> str:
 
 def format_measured(value: float, error: float | None) -> str:
     """``9,81 ± 0,03`` with the error rounded to two significant digits."""
-    if not error:
+    if not error or not math.isfinite(error):
         return format_number(value)
     decimals = max(0, 1 - math.floor(math.log10(error)))
     if decimals > 8 or abs(value) >= 1e7:
