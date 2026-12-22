@@ -220,7 +220,8 @@ class AnalysisTest(unittest.TestCase):
         self.assertAlmostEqual(transform("sin x°", 30), .5)
 
     def test_formatting_round_trip(self):
-        for value in (0, 1.5, -.00012345, 123456789, 6.67e-11):
+        self.assertEqual(format_number(12344), "12\u00a0340")
+        for value in (0, 1.5, -.00012345, 9999.9, -12344, 123456789, 6.67e-11):
             self.assertTrue(math.isclose(parse_number(format_number(value)), value, rel_tol=1e-3))
         self.assertEqual(format_measured(9.8123, .0312), "9,812 ± 0,031")
         self.assertEqual(mean_and_error([2]), (2, None))
