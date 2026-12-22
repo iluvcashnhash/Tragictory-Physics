@@ -284,11 +284,12 @@ def phase_portrait(p) -> Run:
     t = np.linspace(0, min(30, 3 * period) if period else 10, 3000)
     states = integrate(lambda s: np.array([w0 * s[1], -w0 * math.sin(s[0])]), np.array([angle, rate]), t)
     wrapped = (states[:, 0] + math.pi) % (2 * math.pi) - math.pi
-    theta = np.linspace(-math.pi, math.pi, 400)
     lines = []
     for level in (0.25, 0.75, 1.4, 2, 2.8, 3.8):
-        square = 2 * (level - 1 + np.cos(theta))
-        height = np.sqrt(np.where(square >= 0, square, np.nan))
+        # Nodes gather at the turning points, where the curve is vertical.
+        limit = math.acos(max(-1, 1 - level))
+        theta = limit * np.sin(np.linspace(-math.pi / 2, math.pi / 2, 200))
+        height = np.sqrt(np.maximum(2 * (level - 1 + np.cos(theta)), 0))
         color, width = (VIOLET, 3) if level == 2 else (GREY, 1)
         lines += [Line(theta, height, color, width), Line(theta, -height, color, width)]
     kind = ("Точка равновесия или движение по сепаратрисе: период не определён." if period is None else
