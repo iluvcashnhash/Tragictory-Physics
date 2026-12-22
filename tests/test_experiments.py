@@ -225,6 +225,8 @@ class AnalysisTest(unittest.TestCase):
             self.assertTrue(math.isclose(parse_number(format_number(value)), value, rel_tol=1e-3))
         self.assertEqual(with_unit(5, "м"), "5 м")
         self.assertEqual(with_unit(5, "10⁶ м/с"), "5·10⁶ м/с")
+        self.assertEqual(with_unit(5, "1/с"), "5 с⁻¹")
+        self.assertEqual(with_unit(5, "1/с²"), "5 с⁻²")
         self.assertEqual(with_unit(None, "м"), "—")
         self.assertEqual(format_measured(9.8123, .0312), "9,812 ± 0,031")
         self.assertEqual(mean_and_error([2]), (2, None))

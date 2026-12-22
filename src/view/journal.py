@@ -55,6 +55,7 @@ class Journal(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setAccessibleName("Таблица измерений")
         self.table.itemChanged.connect(self._edited)
+        self.table.itemSelectionChanged.connect(self.analyse)
         left.addWidget(self.table, 1)
         errors = [f"{c.label} — {format_number(100 * c.error)} %" for c in self.guide.columns if c.error]
         hint = QLabel("Погрешность приборов (стандартное отклонение): " + "; ".join(errors) if errors
@@ -62,6 +63,10 @@ class Journal(QWidget):
         hint.setObjectName("note")
         hint.setWordWrap(True)
         left.addWidget(hint)
+        series = QLabel("Прямая проходит через все строки. Чтобы обработать одну серию, выделите её строки "
+                        "мышью с клавишей Shift или Ctrl (на Mac — Cmd).")
+        series.setWordWrap(True)
+        left.addWidget(series)
         row = QHBoxLayout()
         for text, action in (("Добавить строку", lambda: self.add_row([])),
                              ("Удалить выделенные", self.remove_rows)):
@@ -157,7 +162,15 @@ class Journal(QWidget):
         self._edited()
 
     def add_measurement(self, values: dict) -> None:
-        self.add_row([format_number(values.get(c.key)) for c in self.guide.columns])
+        self.add_row([self._cell(c, values.get(c.key)) for c in self.guide.columns])
+
+    def _cell(self, column, value) -> str:
+        """Text of a recorded value: the name of a list entry or a number."""
+        if column.named:
+            for parameter in self.guide.parameters:
+                if parameter.key == column.key:
+                    return next(name for name, code in parameter.choices if code == value)
+        return format_number(value)
 
     def remove_rows(self) -> None:
         for row in sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True):
@@ -194,21 +207,29 @@ class Journal(QWidget):
         return result
 
     def analyse(self) -> None:
-        """Redraw the graph and describe the straight line or the mean."""
+        """Redraw the graph and describe the straight line or the mean.
+
+        With two or more rows selected the line is drawn through them alone, so
+        that several series can stay in one journal.
+        """
         names = [function.currentText().replace("x", column.currentText())
                  for column, function in self.axes]
         self.plot.setLabel("left", names[0])
         self.plot.setLabel("bottom", names[1])
-        pairs = [(x, y) for y, x in zip(*map(self._axis_values, self.axes))
-                 if x is not None and y is not None]
+        selected = {index.row() for index in self.table.selectedIndexes()}
+        rows = [(x, y, row) for row, (y, x) in enumerate(zip(*map(self._axis_values, self.axes)))
+                if x is not None and y is not None]
+        used = [(x, y) for x, y, row in rows if row in selected] if len(selected) > 1 else []
+        pairs = used or [(x, y) for x, y, _ in rows]
         self.line.setData([], [])
         if not pairs:
             self.points.setData([], [])
             self.summary.setText("Запишите измерения, и здесь появится график.")
             return
         x, y = zip(*pairs)
-        self.points.setData(x, y)
-        text = [f"Точек: {len(pairs)} из {self.table.rowCount()}"]
+        self.points.setData([row[0] for row in rows], [row[1] for row in rows])
+        text = [f"Выделено точек: {len(pairs)}" if used else
+                f"Точек: {len(pairs)} из {self.table.rowCount()}"]
         try:
             fit = fit_line(x, y)
         except ValueError as reason:

@@ -114,7 +114,12 @@ def experiment_issues(item: Experiment, limit: float = SECONDS) -> list[str]:
             known = set(item.defaults()) | set(run.results)
             columns = {column.key for column in item.columns}
             issues += [f"столбец {key}: нет такого значения" for key in sorted(columns - known)]
+            named = {column.key for column in item.columns if column.named}
+            listed = {p.key for p in item.parameters if p.choices}
+            issues += [f"столбец {key}: named только для параметра со списком" for key in named - listed]
             for key, name in item.axes:
+                if key in named:
+                    issues.append(f"ось {key}: названия нельзя отложить на графике")
                 if key not in columns or name not in TRANSFORMS:
                     issues.append(f"ось ({key}, {name}) не найдена")
             for key, name in item.axes:

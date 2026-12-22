@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QLineEdit
+from PyQt6.QtWidgets import QApplication, QLineEdit, QTableWidgetSelectionRange
 
 from src.controller.main_controller import MainController
 from src.model import database, seed_data
@@ -100,6 +100,24 @@ class JournalTest(WidgetCase):
         again.table.selectRow(0)
         again.remove_rows()
         self.assertEqual(again.table.rowCount(), 2)
+
+    def test_line_through_selected_rows(self):
+        journal = self.journal({})
+        for x, force in (("1", "2"), ("2", "4"), ("1", "5"), ("2", "10")):
+            journal.add_row(["", force, x])
+        self.assertIn("Точек: 4 из 4", journal.summary.text())
+        journal.table.setRangeSelected(QTableWidgetSelectionRange(2, 0, 3, 2), True)
+        self.assertIn("Выделено точек: 2", journal.summary.text())
+        self.assertIn("Наклон = 5", journal.summary.text())
+
+    def test_list_entries_are_recorded_by_name(self):
+        journal = Journal(EXPERIMENTS["thermal.phase-equilibrium"], {})
+        self.addCleanup(journal.deleteLater)
+        bench = ExperimentBench(EXPERIMENTS["thermal.phase-equilibrium"])
+        bench.measured.connect(journal.add_measurement)
+        bench.record.click()
+        self.assertIn("Вода", journal.report()["rows"][0].values())
+        bench.close()
 
     def test_extreme_numbers_do_not_stop_saving(self):
         journal = self.journal({})

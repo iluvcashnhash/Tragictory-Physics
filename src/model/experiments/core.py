@@ -27,11 +27,15 @@ STILL = np.zeros(1)
 
 @dataclass(frozen=True)
 class Quantity:
-    """A journal column. ``error`` is the relative error of the instrument."""
+    """A journal column. ``error`` is the relative error of the instrument.
+
+    ``named`` columns show the chosen list entry («Диполь») instead of its number.
+    """
     key: str
     label: str
     unit: str = ""
     error: float = 0.0
+    named: bool = False
 
     @property
     def heading(self) -> str:

@@ -5,7 +5,7 @@ from .model.content import CONTENT_REGISTRY
 
 # A frozen build that lost lesson modules would otherwise agree with itself.
 MINIMUM_LESSONS = 197
-MINIMUM_EXPERIMENTS = 128
+MINIMUM_EXPERIMENTS = 197
 
 
 def check_package(app, controller):

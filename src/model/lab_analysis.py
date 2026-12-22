@@ -89,6 +89,10 @@ def with_unit(value: float | None, unit: str) -> str:
     text = format_number(value)
     if value is None or not unit:
         return text
+    if unit.startswith("1/") and unit[2:].rstrip("²³").isalpha():
+        # «5 с⁻¹» reads better than «5 1/с» next to a number.
+        power = {"²": "⁻²", "³": "⁻³"}.get(unit[-1], "⁻¹")
+        return f"{text} {unit[2:].rstrip('²³')}{power}"
     scaled = unit.lstrip("·")
     return f"{text}·{scaled}" if scaled.startswith("10") else f"{text} {unit}"
 
