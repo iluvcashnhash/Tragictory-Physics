@@ -17,16 +17,25 @@ from pathlib import Path
 
 CONTENT_REGISTRY = []
 
-def register_content(grade: int, grade_desc: str, title: str, has_simulation: bool, theory_html: str, formulas: list, questions: list = None):
-    """Register educational content for database seeding.
-    
+def register_content(grade: int, title: str, has_simulation: bool, theory_html: str,
+                     formulas: list, questions: list | None = None, grade_desc: str = "",
+                     prerequisites: list | None = None, outcomes: list | None = None,
+                     examples: list | None = None, problems: list | None = None) -> None:
+    """Register one lesson. ``docs/authoring.md`` describes the format in full.
+
     Args:
-        grade: Grade number (e.g., 10 for 10th grade)
-        grade_desc: Description of the grade
-        title: Topic title
-        has_simulation: Whether the topic has simulation available
-        theory_html: HTML content for the theory
-        formulas: List of formula dictionaries with 'formula_latex' and 'description' keys
+        grade: 7-11 for school, 12 for general physics, 13 for theoretical physics.
+        title: Lesson title, exactly as listed in ``src/model/curriculum.py``.
+        has_simulation: Whether an experiment is registered under the same title.
+        theory_html: Lesson text; formulas are written inline as ``\\( … \\)``.
+        formulas: Summary cards with ``formula_latex`` and ``description``.
+        questions: ``text``, ``options``, ``correct_index`` and ``explanation``.
+        grade_desc: Kept for older lesson modules; the curriculum describes levels.
+        prerequisites: Slugs of lessons worth reading first.
+        outcomes: What the reader will be able to do.
+        examples: Worked examples with ``title``, ``task`` and ``solution``.
+        problems: Numeric problems with ``id``, ``text``, ``answer``, ``unit``,
+            ``hints``, ``solution`` and optional ``tolerance``, ``difficulty``.
     """
     CONTENT_REGISTRY.append({
         "grade": grade,
@@ -35,7 +44,11 @@ def register_content(grade: int, grade_desc: str, title: str, has_simulation: bo
         "has_simulation": has_simulation,
         "theory": theory_html,
         "formulas": formulas,
-        "questions": questions or []
+        "questions": questions or [],
+        "prerequisites": prerequisites or [],
+        "outcomes": outcomes or [],
+        "examples": examples or [],
+        "problems": problems or [],
     })
 
 
