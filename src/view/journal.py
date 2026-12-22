@@ -176,7 +176,7 @@ class Journal(QWidget):
         return result
 
     def analyse(self) -> None:
-        """Redraw the graph and describe the straight line and the mean."""
+        """Redraw the graph and describe the straight line or the mean."""
         names = [function.currentText().replace("x", column.currentText())
                  for column, function in self.axes]
         self.plot.setLabel("left", names[0])
@@ -190,18 +190,18 @@ class Journal(QWidget):
             return
         x, y = zip(*pairs)
         self.points.setData(x, y)
-        mean, error = mean_and_error(y)
-        text = [f"Точек: {len(pairs)} из {self.table.rowCount()}",
-                f"Среднее {names[0]} = {format_measured(mean, error)}"]
+        text = [f"Точек: {len(pairs)} из {self.table.rowCount()}"]
         try:
             fit = fit_line(x, y)
         except ValueError as reason:
-            text.append(str(reason))
+            # Repeated measurements at one point: the mean is what matters.
+            mean, error = mean_and_error(y)
+            text += [f"Среднее {names[0]} = {format_measured(mean, error)}", str(reason)]
         else:
             ends = [min(x), max(x)]
             self.line.setData(ends, [fit.slope * value + fit.intercept for value in ends])
-            text.insert(1, f"Наклон = {format_measured(fit.slope, fit.slope_error)}")
-            text.insert(2, f"Сдвиг = {format_measured(fit.intercept, fit.intercept_error)}")
+            text += [f"Наклон = {format_measured(fit.slope, fit.slope_error)}",
+                     f"Сдвиг = {format_measured(fit.intercept, fit.intercept_error)}"]
         self.summary.setText("     ".join(text))
 
     def closeEvent(self, event) -> None:
