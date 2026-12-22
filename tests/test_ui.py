@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QLineEdit
+from PyQt6.QtWidgets import QApplication, QLineEdit, QTableWidgetSelectionRange
 
 from src.controller.main_controller import MainController
 from src.model import database, seed_data
@@ -16,6 +16,7 @@ from src.model.content import CONTENT_REGISTRY
 from src.model.database import connect
 from src.model.experiments import EXPERIMENTS
 from src.view.bench import ExperimentBench
+from src.view.guide import Explanation, StepGuide
 from src.view.journal import Journal
 
 
@@ -23,6 +24,14 @@ class WidgetCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication(["lab-test"])
+
+    def until(self, condition, what):
+        """Wait for an event itself: a fixed pause is too short on a busy machine."""
+        for _ in range(1000):
+            if condition():
+                return
+            QTest.qWait(10)
+        self.fail(f"не дождались: {what}")
 
 
 class ExperimentTest(WidgetCase):
@@ -45,6 +54,28 @@ class ExperimentTest(WidgetCase):
         self.assertTrue(bench.timer.isActive())
         bench.close()
         self.assertFalse(bench.timer.isActive())
+
+
+class GuideTest(WidgetCase):
+    experiment = EXPERIMENTS["mechanics.ballistics"]
+
+    def test_steps(self):
+        guide = StepGuide(self.experiment)
+        self.addCleanup(guide.deleteLater)
+        self.assertIn(self.experiment.steps[0], guide.step.text())
+        self.assertFalse(guide.previous.isEnabled())
+        for _ in self.experiment.steps:
+            guide.next.click()
+        self.assertIn(self.experiment.steps[-1], guide.step.text())
+        self.assertFalse(guide.next.isEnabled())
+
+    def test_result_waits_for_the_reader(self):
+        page = Explanation(self.experiment)
+        self.addCleanup(page.deleteLater)
+        self.assertTrue(page.result.isHidden())
+        page.reveal.click()
+        self.assertFalse(page.result.isHidden())
+        self.assertTrue(page.reveal.isHidden())
 
 
 class JournalTest(WidgetCase):
@@ -78,6 +109,24 @@ class JournalTest(WidgetCase):
         again.remove_rows()
         self.assertEqual(again.table.rowCount(), 2)
 
+    def test_line_through_selected_rows(self):
+        journal = self.journal({})
+        for x, force in (("1", "2"), ("2", "4"), ("1", "5"), ("2", "10")):
+            journal.add_row(["", force, x])
+        self.assertIn("Точек: 4 из 4", journal.summary.text())
+        journal.table.setRangeSelected(QTableWidgetSelectionRange(2, 0, 3, 2), True)
+        self.assertIn("Выделено точек: 2", journal.summary.text())
+        self.assertIn("Наклон = 5", journal.summary.text())
+
+    def test_list_entries_are_recorded_by_name(self):
+        journal = Journal(EXPERIMENTS["thermal.phase-equilibrium"], {})
+        self.addCleanup(journal.deleteLater)
+        bench = ExperimentBench(EXPERIMENTS["thermal.phase-equilibrium"])
+        bench.measured.connect(journal.add_measurement)
+        bench.record.click()
+        self.assertIn("Вода", journal.report()["rows"][0].values())
+        bench.close()
+
     def test_extreme_numbers_do_not_stop_saving(self):
         journal = self.journal({})
         saved = []
@@ -86,7 +135,7 @@ class JournalTest(WidgetCase):
             journal.add_row(["", "1·10^200", x])
         journal.table.item(1, 1).setText("-3·10^300")
         journal.conclusion.setPlainText("вывод")
-        QTest.qWait(500)
+        self.until(lambda: saved and saved[-1]["conclusion"], "сохранение журнала")
         self.assertEqual(saved[-1]["conclusion"], "вывод")
 
     def test_open_editor_is_committed(self):
@@ -156,6 +205,14 @@ class LabTest(WidgetCase):
 
 
 class NavigationTest(LabTest):
+    def prepare(self):
+        """A topic of the reader's own is the only one without an experiment."""
+        conn = connect()
+        with conn:
+            conn.execute("INSERT INTO topics (grade_id, title) "
+                         "SELECT id, 'Моя заметка' FROM grades WHERE number = 13")
+        conn.close()
+
     def test_pages_and_search(self):
         self.assertEqual(self.js("document.querySelectorAll('.card').length"),
                          sum(x["grade"] == 10 for x in CONTENT_REGISTRY))
@@ -190,17 +247,16 @@ class NavigationTest(LabTest):
     def test_experiments(self):
         self.lesson("Баллистическое движение")
         self.js("go('experiment')")
-        QTest.qWait(250)
+        self.until(lambda: self.window.bench, "открытие опыта")
         bench = self.window.bench
         self.assertAlmostEqual(bench.run.results["L"], 63.71, places=1)
         bench.controls["angle"].set_value(30)
-        QTest.qWait(80)
+        self.until(lambda: not bench.debounce.isActive(), "пересчёт модели")
         self.assertLess(bench.run.results["L"], 60)
         bench.start()
         QTest.qWait(50)
         bench.back.click()
-        self.lesson("Инерция и масса")
-        self.js("go('experiment')")
+        self.js("current=topics.find(t=>!t.slug);go('experiment')")
         QTest.qWait(100)
         self.assertIsNone(self.window.bench)
         for lesson in self.controller.lessons.values():
@@ -250,7 +306,8 @@ class PracticeTest(LabTest):
             self.wait(f"document.querySelector('.feedback').classList.contains('{status}')")
         self.js("document.querySelector('.hint').click();document.querySelector('.solution').click()")
         self.assertTrue(self.js("!!document.querySelector('.help .katex')"))
-        QTest.qWait(100)
+        self.until(lambda: sum(x["solved"] for items in self.controller.repository.progress().values()
+                               for x in items.values()) == 2, "сохранение ответов")
         self.close()
         self.open()
         self.assertEqual(self.js("resume.title"), self.title)

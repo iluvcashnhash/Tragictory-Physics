@@ -19,6 +19,8 @@ from .lab_analysis import TRANSFORMS, transform
 # The bench recalculates while the slider moves.
 SECONDS = 0.4
 CORNERS = 12
+# Shortest texts that can still explain a work to a newcomer.
+EXPLANATIONS = {"scene": 120, "idea": 120, "explanation": 200}
 
 
 def run_issues(run) -> list[str]:
@@ -56,10 +58,30 @@ def run_issues(run) -> list[str]:
     return issues
 
 
+def _changes_scene(item: Experiment, parameter) -> bool:
+    """Whether the ends of a slider (or two choices) draw different pictures."""
+    ends = [value for _, value in parameter.choices] or [parameter.minimum, parameter.maximum]
+    pictures = []
+    for value in (ends[0], ends[-1]):
+        run = item.run(**{parameter.key: value})
+        parts = [(part.x, part.y) for part in (*run.bodies, *run.lines, *run.clouds)]
+        parts += [(heat.values,) for heat in run.heatmaps]
+        pictures.append([array for part in parts for array in part])
+    first, second = pictures
+    return len(first) != len(second) or any(
+        a.shape != b.shape or not np.allclose(a, b, rtol=1e-3, equal_nan=True)
+        for a, b in zip(first, second))
+
+
 def experiment_issues(item: Experiment, limit: float = SECONDS) -> list[str]:
     """Return human-readable problems; an empty list means the work is ready."""
     issues = [] if item.slug in BY_SLUG else [f"темы {item.slug} нет в программе"]
-    for text in (item.goal, item.question, *item.steps):
+    for name, least in EXPLANATIONS.items():
+        if len(getattr(item, name)) < least:
+            issues.append(f"{name}: пояснение короче {least} знаков")
+    if not any(_changes_scene(item, p) for p in item.parameters):
+        issues.append("ни один параметр не меняет установку: опыт не интерактивен")
+    for text in (item.goal, item.question, *item.steps, item.scene, item.idea, item.explanation):
         issues += [f"«{text[:30]}…»: {x}" for x in markup_issues(text)]
         if "\\(" in text:
             issues.append(f"«{text[:30]}…»: в задании нельзя использовать LaTeX")
@@ -92,7 +114,12 @@ def experiment_issues(item: Experiment, limit: float = SECONDS) -> list[str]:
             known = set(item.defaults()) | set(run.results)
             columns = {column.key for column in item.columns}
             issues += [f"столбец {key}: нет такого значения" for key in sorted(columns - known)]
+            named = {column.key for column in item.columns if column.named}
+            listed = {p.key for p in item.parameters if p.choices}
+            issues += [f"столбец {key}: named только для параметра со списком" for key in named - listed]
             for key, name in item.axes:
+                if key in named:
+                    issues.append(f"ось {key}: названия нельзя отложить на графике")
                 if key not in columns or name not in TRANSFORMS:
                     issues.append(f"ось ({key}, {name}) не найдена")
             for key, name in item.axes:

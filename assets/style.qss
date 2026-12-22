@@ -34,3 +34,6 @@ QHeaderView::section { background: #152747; color: #a6d7ff; border: 0; padding: 
 QScrollBar:vertical { background: #101d35; width: 11px; }
 QScrollBar::handle:vertical { background: #314b73; border-radius: 5px; min-height: 28px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
+QLabel#goal { color: #a6d7ff; }
+QLabel#heading { font-size: 20px; font-weight: 600; }
+QLabel#reading { font-size: 17px; color: #d3dff0; }

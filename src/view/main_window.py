@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 )
 
 from .bench import ExperimentBench
+from .guide import Explanation, StepGuide
 from .journal import MAX_ROWS, Journal
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
@@ -27,7 +28,7 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(ASSETS / "mark.svg")))
         self.setStyleSheet((ASSETS / "style.qss").read_text(encoding="utf-8"))
         self.resize(1280, 840)
-        self.setMinimumSize(920, 640)
+        self.setMinimumSize(960, 700)
         self.stack = QStackedWidget()
         self.setCentralWidget(self.stack)
         self.web = QWebEngineView()
@@ -44,7 +45,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Escape"), self, activated=self.leave_experiment)
 
     def open_experiment(self, lesson: dict, bench: ExperimentBench, journal: Journal) -> None:
-        """Show the bench and, in the second tab, its assignment and journal."""
+        """Show the bench with its steps, the explanations and the journal."""
         self.bench, self.journal = bench, journal
         panel = QWidget()
         layout = QVBoxLayout(panel)
@@ -64,14 +65,22 @@ class MainWindow(QMainWindow):
         layout.addLayout(header)
         layout.addSpacing(14)
         tabs = QTabWidget()
-        tabs.addTab(bench, "Установка")
+        stand = QWidget()
+        stand_layout = QVBoxLayout(stand)
+        stand_layout.setContentsMargins(0, 0, 0, 0)
+        steps = StepGuide(bench.experiment)
+        steps.explain.connect(lambda: tabs.setCurrentIndex(1))
+        stand_layout.addWidget(steps)
+        stand_layout.addWidget(bench, 1)
+        tabs.addTab(stand, "Установка")
+        tabs.addTab(Explanation(bench.experiment), "Пояснения")
         tabs.addTab(journal, "Задание и журнал")
         layout.addWidget(tabs, 1)
 
         def recorded(values: dict) -> None:
             journal.add_measurement(values)
             rows = journal.table.rowCount()
-            tabs.setTabText(1, f"Задание и журнал · {'нет места' if rows >= MAX_ROWS else rows}")
+            tabs.setTabText(2, f"Задание и журнал · {'нет места' if rows >= MAX_ROWS else rows}")
 
         bench.measured.connect(recorded)
         bench.back.clicked.connect(lambda: self.leave_experiment())

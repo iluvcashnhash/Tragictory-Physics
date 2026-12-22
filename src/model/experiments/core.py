@@ -27,11 +27,15 @@ STILL = np.zeros(1)
 
 @dataclass(frozen=True)
 class Quantity:
-    """A journal column. ``error`` is the relative error of the instrument."""
+    """A journal column. ``error`` is the relative error of the instrument.
+
+    ``named`` columns show the chosen list entry («Диполь») instead of its number.
+    """
     key: str
     label: str
     unit: str = ""
     error: float = 0.0
+    named: bool = False
 
     @property
     def heading(self) -> str:
@@ -151,6 +155,12 @@ class Experiment:
 
     ``axes`` suggests the graph of the journal: ``((column, transform) for the
     horizontal axis, the same for the vertical one)``, see ``lab_analysis``.
+
+    Three texts explain the work to somebody who sees it for the first time.
+    ``scene`` names every object, colour and arrow on the screen and says what
+    the graph below shows. ``idea`` tells which law is tested and why this
+    measurement tests it. ``explanation`` is opened after the work: the expected
+    result with numbers, the reason for it and the answer to ``question``.
     """
     slug: str
     goal: str
@@ -162,6 +172,9 @@ class Experiment:
     model: Callable[[Mapping[str, float]], Run]
     equal_axes: bool = True
     axis_labels: tuple[str, str] = ("x, м", "y, м")
+    scene: str = ""
+    idea: str = ""
+    explanation: str = ""
 
     def defaults(self) -> dict[str, float]:
         return {p.key: p.default for p in self.parameters}

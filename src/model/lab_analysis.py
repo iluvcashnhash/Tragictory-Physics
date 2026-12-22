@@ -77,8 +77,24 @@ def format_number(value: float | None, digits: int = 4) -> str:
     """Short decimal with a comma, suitable for the table and for re-reading."""
     if value is None or not math.isfinite(value):
         return "—"
+    if 1e4 <= abs(value) < 1e7:
+        # Four significant digits, but written out: 12 340 rather than 1,234·10^4.
+        return f"{float(f'{value:.{digits}g}'):,.0f}".replace(",", "\u00a0")
     return f"{value:.{digits}g}".replace(".", ",").replace("e", "·10^").replace("^+", "^").replace("^0", "^")\
         .replace("^-0", "^-")
+
+
+def with_unit(value: float | None, unit: str) -> str:
+    """``5 м``, but ``5·10⁶ м/с`` for units that begin with a power of ten."""
+    text = format_number(value)
+    if value is None or not unit:
+        return text
+    if unit.startswith("1/") and unit[2:].rstrip("²³").isalpha():
+        # «5 с⁻¹» reads better than «5 1/с» next to a number.
+        power = {"²": "⁻²", "³": "⁻³"}.get(unit[-1], "⁻¹")
+        return f"{text} {unit[2:].rstrip('²³')}{power}"
+    scaled = unit.lstrip("·")
+    return f"{text}·{scaled}" if scaled.startswith("10") else f"{text} {unit}"
 
 
 def format_measured(value: float, error: float | None) -> str:
