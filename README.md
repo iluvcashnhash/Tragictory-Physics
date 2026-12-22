@@ -46,7 +46,7 @@ python build.py
 
 PyInstaller создаёт пакет для текущей ОС. На macOS откройте `dist/TragictoryPhysics.app`, на Windows — `dist/TragictoryPhysics/TragictoryPhysics.exe`. Переносите всю папку Windows вместе с библиотеками. Сборки для разработки не имеют подтверждённой подписи издателя.
 
-[GitHub Actions](https://github.com/iluvcashnhash/Tragictory-Physics/actions/workflows/ci.yml) запускает тесты, собирает приложение и открывает его с флагом `--smoke-test` во временном профиле. Пакеты успешных заданий доступны в Artifacts в течение семи дней.
+[GitHub Actions](https://github.com/iluvcashnhash/Tragictory-Physics/actions/workflows/ci.yml) запускает тесты, собирает приложение и открывает его с флагом `--smoke-test` во временном профиле. Автоматическая проверка macOS использует Intel. Для сборки Apple Silicon выберите Run workflow → macos-latest. Пакеты успешных заданий доступны в Artifacts в течение семи дней.
 
 <a id="course"></a>
 ## Как добавить урок

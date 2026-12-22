@@ -4,6 +4,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: macOS runner
+        default: macos-latest
+        type: choice
+        options: [macos-latest, macos-15-intel]
 
 permissions:
   contents: read
@@ -13,15 +19,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os:
+          - ${{ inputs.mac || 'macos-15-intel' }}
+          - windows-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
       QT_QPA_PLATFORM: offscreen
       QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
           cache: pip
@@ -38,10 +46,10 @@ jobs:
           with tempfile.TemporaryDirectory() as folder:
               subprocess.run([str(exe), "--smoke-test"], cwd=folder, timeout=100, check=True)
       - if: runner.os == 'macOS'
-        run: ditto -c -k --keepParent dist/TragictoryPhysics.app dist/TragictoryPhysics-macOS.zip
+        run: ditto -c -k --keepParent dist/TragictoryPhysics.app dist/TragictoryPhysics-macOS-${{ runner.arch }}.zip
       - if: runner.os == 'Windows'
         run: Compress-Archive -Path dist/TragictoryPhysics -DestinationPath dist/TragictoryPhysics-Windows.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: TragictoryPhysics-${{ runner.os }}
           path: dist/*.zip
