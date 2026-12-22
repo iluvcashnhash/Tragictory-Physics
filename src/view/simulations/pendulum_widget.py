@@ -52,6 +52,8 @@ class PendulumWidget(QWidget):
         self._ek_hist: list[float] = []
         self._ep_hist: list[float] = []
         self._t_hist: list[float] = []
+        self._trail_x.clear()
+        self._trail_y.clear()
         m = 1.0
         self._E_total = m * G * self._L * (1.0 - math.cos(theta0))
         self._update_labels()
@@ -116,7 +118,7 @@ class PendulumWidget(QWidget):
         self._pw_energy.setLabel("left", "E, Дж")
         self._pw_energy.setLabel("bottom", "t, с")
         self._pw_energy.showGrid(x=True, y=True, alpha=0.3)
-        self._pw_energy.setYRange(-0.05, None, padding=0.1)
+        self._pw_energy.setLimits(yMin=-0.05)
         self._pw_energy.addLegend()
 
         self._ek_curve = self._pw_energy.plot(

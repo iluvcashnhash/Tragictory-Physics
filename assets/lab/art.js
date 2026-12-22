@@ -104,7 +104,7 @@ function hero() {
   }
 }
 function illustrate(el, title) {
-  let i = /статика|законы ньютона|сила|механиз|инерц|масс|давлен/i.test(title)
+  let i = /статика|законы ньютона|сил[аы]|механиз|инерц|масс|давлен|связанн|работа|напряжен/i.test(title)
     ? 0
     : /газ|температур|тепл|броун|термод|плавл|кипен|атом/i.test(title)
       ? 1
@@ -114,7 +114,7 @@ function illustrate(el, title) {
   glow(w / 2, h * 0.65, w * 0.55, color + "40");
   c.translate(w / 2, h / 2);
   c.scale(h / 150, h / 150);
-  if (/баллист|падение|кинематика/i.test(title)) {
+  if (/баллист|падение|кинематика|равноускор|уравнения движения|наименьш/i.test(title)) {
     for (let arc = 0; arc < 3; arc++) {
       c.beginPath();
       c.moveTo(-119, 45);
@@ -125,7 +125,7 @@ function illustrate(el, title) {
     }
     glow(0, -50, 34, "#ffab45");
     dot(0, -50, 7, "#fff5cd");
-  } else if (/инерц|двигател|орбит|тяготен|атом/i.test(title)) {
+  } else if (/инерц|двигател|орбит|тяготен|атом|кеплер|окружност|центральн|гироскоп/i.test(title)) {
     c.rotate(-0.25);
     for (let j = 1; j <= 4; j++) {
       c.beginPath();
@@ -137,7 +137,7 @@ function illustrate(el, title) {
     }
     glow(0, 0, 42, "#78adff");
     dot(0, 0, 12, "white");
-  } else if (/колеб|волны|оптика|индукц|термод|ток|линз|отражен/i.test(title)) {
+  } else if (/колеб|волн|оптика|индукц|термод|ток|линз|отражен|маятник|звук|осциллятор|жидкост|гамильтон/i.test(title)) {
     for (let j = 0; j < 18; j++) {
       c.beginPath();
       for (let x = -150; x <= 150; x++) {

@@ -125,11 +125,11 @@ class DatabaseManager:
 
         Returns:
             List[Dict]: List of question dictionaries with keys: id, topic_id,
-                question_text, options (list), correct_index.
+                question_text, options (list), correct_index, explanation.
         """
         cursor = self._connection.cursor()
         cursor.execute(
-            "SELECT id, topic_id, question_text, options_json, correct_index "
+            "SELECT id, topic_id, question_text, options_json, correct_index, explanation "
             "FROM questions WHERE topic_id = ? ORDER BY id",
             (topic_id,)
         )
@@ -152,6 +152,72 @@ class DatabaseManager:
             entry["options"] = options
             result.append(entry)
         return result
+
+    def _load_object(self, text: Optional[str], what: str) -> Dict:
+        """Decode a stored JSON object; damage is logged and treated as absence."""
+        try:
+            value = json.loads(text) if text else {}
+            if not isinstance(value, dict):
+                raise ValueError("Expected an object")
+            return value
+        except (TypeError, ValueError):
+            logging.getLogger(__name__).warning("Повреждены данные: %s", what)
+            return {}
+
+    def get_details_for_topic(self, topic_id: int) -> Dict:
+        """Return prerequisites, outcomes, examples and problems of a lesson."""
+        row = self._connection.execute(
+            "SELECT details_json FROM topics WHERE id = ?", (topic_id,)).fetchone()
+        return self._load_object(row and row[0], f"урок {topic_id}")
+
+    def get_slugs(self) -> Dict[int, str]:
+        """Map topic ids to permanent slugs; the reader's own topics have none."""
+        return dict(self._connection.execute("SELECT topic_id, slug FROM course_items").fetchall())
+
+    def record_attempt(self, topic_id: int, item_key: str, correct: bool) -> None:
+        """Store one answer to a question (``q:…``) or a problem (``p:…``)."""
+        with self._connection:
+            self._connection.execute(
+                "INSERT INTO attempts (topic_id, item_key, correct) VALUES (?, ?, ?)",
+                (topic_id, item_key, bool(correct)))
+
+    def get_progress(self) -> Dict[int, Dict[str, Dict[str, bool]]]:
+        """Return ``{topic: {item: {"solved": ever, "last": latest result}}}``."""
+        result: Dict[int, Dict[str, Dict[str, bool]]] = {}
+        for topic, key, correct in self._connection.execute(
+                "SELECT topic_id, item_key, correct FROM attempts ORDER BY id"):
+            state = result.setdefault(topic, {}).setdefault(key, {"solved": False, "last": False})
+            state["last"] = bool(correct)
+            state["solved"] |= bool(correct)
+        return result
+
+    def mark_opened(self, topic_id: int) -> None:
+        """Remember the lesson for «Продолжить»."""
+        with self._connection:
+            self._connection.execute(
+                "INSERT INTO visits (topic_id, sequence) "
+                "VALUES (?, (SELECT COALESCE(MAX(sequence), 0) + 1 FROM visits)) "
+                "ON CONFLICT (topic_id) DO UPDATE SET sequence = excluded.sequence", (topic_id,))
+
+    def get_last_opened(self) -> Optional[int]:
+        """Return the id of the lesson opened last."""
+        row = self._connection.execute(
+            "SELECT topic_id FROM visits ORDER BY sequence DESC LIMIT 1").fetchone()
+        return row[0] if row else None
+
+    def save_report(self, topic_id: int, report: Dict) -> None:
+        """Store the laboratory journal of an experiment."""
+        with self._connection:
+            self._connection.execute(
+                "INSERT INTO lab_reports (topic_id, report_json) VALUES (?, ?) "
+                "ON CONFLICT (topic_id) DO UPDATE SET report_json = excluded.report_json",
+                (topic_id, json.dumps(report, ensure_ascii=False)))
+
+    def load_report(self, topic_id: int) -> Dict:
+        """Return the stored journal or an empty dictionary."""
+        row = self._connection.execute(
+            "SELECT report_json FROM lab_reports WHERE topic_id = ?", (topic_id,)).fetchone()
+        return self._load_object(row and row[0], f"журнал {topic_id}")
 
     def close(self) -> None:
         """Close the database connection."""

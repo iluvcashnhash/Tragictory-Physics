@@ -13,14 +13,14 @@
   <link rel="stylesheet" href="lab.css" />
   <body>
     <header>
-      <button class="brand" onclick="go(0)">
+      <button class="brand" onclick="go('home')">
         <img width="40" height="42" alt="" src="../mark.svg" />
         <div>
           Tragictory <span>Physics</span
           ><small>У каждой трагедии есть траектория</small>
         </div>
       </button>
-      <nav></nav>
+      <nav aria-label="Разделы приложения"></nav>
       <button
         aria-label="Поиск по курсу"
         onclick="
@@ -43,6 +43,17 @@
       </button>
     </header>
     <main></main>
+    <!-- Arrowheads shared by every lesson figure. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10Z" fill="#a5b5ce" />
+        </marker>
+        <marker id="arrow-warm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10Z" fill="#ffcb71" />
+        </marker>
+      </defs>
+    </svg>
     <dialog id="finder">
       <div class="row">
         <h2>Поиск по курсу</h2>
@@ -55,6 +66,8 @@
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <script src="../katex/katex.min.js"></script>
     <script src="art.js"></script>
+    <script src="content.js"></script>
+    <script src="practice.js"></script>
     <script src="lab.js"></script>
   </body>
 </html>

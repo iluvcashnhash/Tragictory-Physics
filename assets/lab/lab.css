@@ -5,6 +5,7 @@ body {
   margin: 0;
   background: #080f20;
   color: #f5f8ff;
+  color-scheme: dark;
   font:
     16px -apple-system,
     BlinkMacSystemFont,
@@ -428,5 +429,397 @@ nav button:disabled {
   }
   .hero p {
     max-width: 44%;
+  }
+}
+
+/* Lesson navigation and general pages */
+nav.lesson {
+  gap: clamp(16px, 3vw, 36px);
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 28px;
+  overflow-x: auto;
+}
+nav.lesson button {
+  height: 46px;
+  white-space: nowrap;
+}
+.lead {
+  font-size: 18px;
+  max-width: 760px;
+  margin-bottom: 24px;
+}
+.filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+.resume {
+  width: 100%;
+  margin-top: 18px;
+  padding: 18px 24px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: #0f192e;
+  text-align: left;
+  font-size: 18px;
+}
+.resume small {
+  display: block;
+  margin-bottom: 4px;
+}
+.resume:hover {
+  border-color: #649ee5;
+}
+.chapter {
+  margin-top: 34px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.chapter h3 {
+  font-size: 15px;
+  color: #9dcbff;
+  margin: 22px 0 8px;
+}
+.map {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  columns: 2;
+  column-gap: 40px;
+}
+.map li {
+  break-inside: avoid;
+  border-bottom: 1px solid #18253d;
+}
+.map button,
+.map .planned {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  width: 100%;
+  padding: 11px 0;
+  text-align: left;
+  line-height: 1.35;
+}
+.map small {
+  white-space: nowrap;
+}
+.map .planned {
+  color: #8fa0bb;
+}
+.card p {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-top: 10px;
+}
+.meter {
+  display: block;
+  height: 4px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: #25344e;
+}
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #4fe7c7;
+}
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 56px;
+}
+.stats b {
+  display: block;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.unsaved {
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  border-radius: 10px;
+  background: #392c23;
+  color: #ffdca3;
+}
+
+/* Lesson content */
+article.panel + article.panel {
+  margin-top: 20px;
+}
+article h4 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: #b9daff;
+}
+.intro {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 32px;
+  padding-bottom: 24px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.intro ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.intro li {
+  font-size: 16px;
+}
+.source {
+  display: block;
+  color: #9dcbff;
+  text-align: left;
+  padding: 5px 0;
+  line-height: 1.4;
+}
+.key,
+.note {
+  margin: 22px 0;
+  padding: 4px 24px;
+  border-radius: 12px;
+  background: #0a1429;
+  overflow-x: auto;
+}
+.note {
+  background: #2b2620;
+}
+.note p,
+.key p {
+  margin: 12px 0;
+}
+.note p {
+  color: #f0dcc0;
+}
+.katex-display {
+  overflow: auto hidden;
+  padding: 4px 0;
+}
+.katex {
+  font-size: 1.1em;
+}
+.scroll {
+  overflow-x: auto;
+  margin: 22px 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 17px;
+  color: #c1cee2;
+}
+th,
+td {
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  color: #b9daff;
+  font-weight: 600;
+}
+details {
+  margin: 20px 0;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+summary {
+  padding: 14px 0;
+  cursor: pointer;
+  color: #9dcbff;
+  font-size: 17px;
+}
+figure {
+  margin: 26px 0;
+}
+figure svg {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  max-height: 440px;
+  margin: 0 auto;
+}
+figcaption {
+  text-align: center;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 12px auto 0;
+  max-width: 620px;
+}
+figure svg * {
+  fill: none;
+  stroke: #c1cee2;
+  stroke-width: 2;
+}
+figure svg text,
+figure svg tspan {
+  fill: #e4edfb;
+  stroke: none;
+  font: 15px system-ui, sans-serif;
+}
+figure svg .axis,
+figure svg .axis * {
+  stroke: #a5b5ce;
+  stroke-width: 1.5;
+}
+figure svg .soft,
+figure svg .soft * {
+  stroke: #4a5e80;
+  stroke-width: 1.2;
+}
+figure svg .dash,
+figure svg .dash * {
+  stroke: #8296b5;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+figure svg .accent,
+figure svg .accent * {
+  stroke: #7bb9ff;
+  stroke-width: 2.5;
+}
+figure svg .warm,
+figure svg .warm *,
+figure svg .force,
+figure svg .force * {
+  stroke: #ffcb71;
+  stroke-width: 2.5;
+}
+figure svg .fill {
+  fill: #1d3a63;
+  stroke: #4d77b0;
+  stroke-width: 1.2;
+}
+figure svg .fill.accent {
+  fill: #7bb9ff;
+}
+figure svg .fill.warm,
+figure svg .fill.force {
+  fill: #ffcb71;
+}
+figure svg text.accent,
+figure svg .accent text {
+  fill: #9dcbff;
+  stroke: none;
+}
+figure svg text.warm,
+figure svg text.force,
+figure svg .warm text,
+figure svg .force text {
+  fill: #ffcb71;
+  stroke: none;
+}
+figure svg text.soft,
+figure svg text.axis,
+figure svg text.dash,
+figure svg .soft text,
+figure svg .axis text {
+  fill: #a5b5ce;
+  stroke: none;
+}
+.after {
+  max-width: 920px;
+  margin: 24px auto 0;
+  flex-wrap: wrap;
+}
+
+/* Practice */
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 26px;
+}
+.dots button {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid #3a5275;
+  color: var(--soft);
+}
+.dots .done {
+  border-color: #4fe7c7;
+  color: #4fe7c7;
+}
+.dots .on {
+  background: #244774;
+  color: white;
+}
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.task .feedback {
+  min-height: 24px;
+  margin-top: 20px;
+}
+.task .feedback p {
+  margin: 8px 0 14px;
+  font-size: 17px;
+}
+.feedback.right p {
+  color: #7df0d6;
+}
+.feedback.wrong p,
+.feedback.invalid p {
+  color: #ffd693;
+}
+.statement {
+  margin: 12px 0 20px;
+  font-size: 19px;
+  line-height: 1.6;
+  color: #dbe5f4;
+}
+.task form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.task input {
+  width: 170px;
+  margin-left: 8px;
+  padding: 12px 14px;
+  background: #081225;
+  border: 1px solid #436385;
+  border-radius: 10px;
+}
+.task .btn {
+  padding: 12px 18px;
+  display: inline-flex;
+}
+.task .actions {
+  margin-top: 6px;
+}
+.actions button:disabled,
+.hint:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.task .actions button {
+  color: #9dcbff;
+}
+.worked {
+  margin-top: 16px;
+}
+.worked p {
+  font-size: 17px;
+  margin: 10px 0;
+}
+@media (max-width: 1050px) {
+  .map {
+    columns: 1;
+  }
+}
+@media (max-width: 850px) {
+  .options,
+  .intro {
+    grid-template-columns: 1fr;
   }
 }

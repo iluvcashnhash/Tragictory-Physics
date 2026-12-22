@@ -7,14 +7,18 @@ from PyQt6.QtWebChannel import QWebChannel
 from PyQt6.QtWebEngineCore import QWebEngineSettings
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QMainWindow, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout,
+    QWidget,
 )
+
+from .journal import Journal
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
 
 class MainWindow(QMainWindow):
     simulation = None
+    journal = None
 
     def __init__(self, controller):
         super().__init__()
@@ -38,38 +42,58 @@ class MainWindow(QMainWindow):
         self.web.load(QUrl.fromLocalFile(str(ASSETS / "lab/index.html")))
         QShortcut(QKeySequence("Escape"), self, activated=self.leave_experiment)
 
-    def open_experiment(self, lesson, widget):
-        self.simulation = widget
+    def open_experiment(self, lesson, widget, journal: Journal | None = None):
+        """Show an experiment, with its journal in the second tab when there is one."""
+        self.simulation, self.journal = widget, journal
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(28, 22, 28, 22)
         header = QHBoxLayout()
-        title = QLabel(f"{lesson['grade']} класс   /   {lesson['title']}")
+        title = QLabel(f"{lesson['level']}   /   {lesson['title']}")
         title.setTextFormat(Qt.TextFormat.PlainText)
         title.setWordWrap(True)
         title.setObjectName("title")
         header.addWidget(title, 1)
-        for label, page in [("Главная", 0), ("Теория", 1), ("Тест", 3)]:
-            if page == 3 and not lesson["questions"]:
+        for label, page in [("Лаборатория", "labs"), ("Теория", "theory"), ("Тест", "quiz")]:
+            if page == "quiz" and not lesson["questions"]:
                 continue
             button = QPushButton(label)
-            button.clicked.connect(lambda _, n=page: self.leave_experiment(n))
+            button.clicked.connect(lambda _, name=page: self.leave_experiment(name))
             header.addWidget(button)
         layout.addLayout(header)
         layout.addSpacing(14)
-        layout.addWidget(widget, 1)
+        if journal is None:
+            layout.addWidget(widget, 1)
+        else:
+            tabs = QTabWidget()
+            tabs.addTab(widget, "Установка")
+            tabs.addTab(journal, "Задание и журнал")
+            if hasattr(widget, "measured"):
+                widget.measured.connect(journal.add_measurement)
+                widget.measured.connect(lambda _: tabs.setTabText(
+                    1, f"Задание и журнал · {journal.table.rowCount()}"))
+            layout.addWidget(tabs, 1)
         widget.get_back_button().clicked.connect(lambda: self.leave_experiment())
         self.stack.addWidget(panel)
         self.stack.setCurrentWidget(panel)
 
-    def leave_experiment(self, page=1):
+    def leave_experiment(self, page="theory"):
         if self.simulation is None:
             return
         panel = self.stack.currentWidget()
+        if self.journal is not None:
+            self.journal.close()
+            self.journal = None
         self.simulation.close()
         self.simulation = None
         self.stack.setCurrentWidget(self.web)
         self.stack.removeWidget(panel)
         panel.deleteLater()
-        self.web.page().runJavaScript(f"go({page})")
+        self.web.page().runJavaScript(f"go({page!r})")
         self.web.setFocus()
+
+    def closeEvent(self, event):
+        """Closing the application must not lose the last seconds of the journal."""
+        if self.journal is not None:
+            self.journal.close()
+        super().closeEvent(event)

@@ -9,6 +9,8 @@ the main controller.
 from typing import Dict, Optional, Type
 from PyQt6.QtWidgets import QWidget
 
+from ...model.experiments import EXPERIMENTS
+from ..bench import ExperimentBench
 
 SIMULATION_REGISTRY: Dict[str, Type[QWidget]] = {}
 
@@ -35,4 +37,11 @@ def get_simulation_widget(topic_name: str) -> Optional[QWidget]:
     widget_class = SIMULATION_REGISTRY.get(topic_name)
     if widget_class:
         return widget_class()
+    if topic_name in EXPERIMENTS:
+        return ExperimentBench(EXPERIMENTS[topic_name])
     return None
+
+
+def has_simulation(topic_name: str) -> bool:
+    """Whether a dedicated widget or a declarative experiment exists."""
+    return topic_name in SIMULATION_REGISTRY or topic_name in EXPERIMENTS

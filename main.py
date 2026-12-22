@@ -7,11 +7,21 @@ from PyQt6.QtWidgets import QApplication
 
 from src.controller.main_controller import MainController
 from src.model import db_setup, seed_data
+from src.version import __version__
+
+
+def keep_offline():
+    """Lessons are local; stop Chromium's own background update requests."""
+    name = "QTWEBENGINE_CHROMIUM_FLAGS"
+    flags = "--disable-background-networking --disable-component-update"
+    os.environ[name] = f"{os.environ.get(name, '')} {flags}".strip()
 
 
 def main():
+    keep_offline()
     app = QApplication(sys.argv)
     app.setApplicationName("Tragictory Physics")
+    app.setApplicationVersion(__version__)
     db_setup.initialize_db()
     seed_data.ensure_course()
     controller = MainController()
