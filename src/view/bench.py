@@ -171,7 +171,7 @@ class ExperimentBench(QWidget):
         self.play.setText("▶   Запустить")
         self.run = run = self.experiment.run(**self.values())
         names = {c.key: c for c in self.experiment.columns}
-        shown = [f"{names[k].label} = {format_number(v)} {names[k].unit}".strip()
+        shown = [f"{names[k].label} = {format_number(v)} {names[k].unit if v is not None else ''}".strip()
                  for k, v in run.results.items() if k in names]
         self.metrics.setText("      ".join(shown))
         self.note.setText(run.note)

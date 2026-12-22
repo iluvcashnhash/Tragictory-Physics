@@ -295,7 +295,7 @@ def heat_cycle(p) -> Run:
     )
 
 
-# Diffusion coefficient in air at 273 K and 101,325 kPa, cm²/s.
+# Rounded diffusion coefficient in air at 273 K and 100 kPa, cm²/s.
 DIFFUSION_GASES = (("Водород", 0.61), ("Водяной пар", 0.22), ("Углекислый газ", 0.138))
 DIFFUSION_MOLAR = {0.61: 2, 0.22: 18, 0.138: 44}
 START_WIDTH = 1.0  # cm

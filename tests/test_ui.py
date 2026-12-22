@@ -60,13 +60,13 @@ class JournalTest(WidgetCase):
         saved = []
         journal.changed.connect(saved.append)
         self.assertIn("Запишите", journal.summary.text())
-        journal.add_row(["0,1", "5"])
+        journal.add_row(["", "5", "0,1"])
         self.assertIn("две точки", journal.summary.text())
-        journal.add_row(["0,1", "6"])
+        journal.add_row(["", "6", "0,1"])
         self.assertIn("одинаковы", journal.summary.text())
-        journal.table.item(1, 0).setText("0,2")
+        journal.table.item(1, 2).setText("0,2")
         journal.table.item(1, 1).setText("10")
-        journal.add_row(["ошибка", "7"])
+        journal.add_row(["", "7", "ошибка"])
         self.assertIn("Наклон = 50", journal.summary.text())
         self.assertIn("2 из 3", journal.summary.text())
         journal.conclusion.setPlainText("k = 50 Н/м")
@@ -83,7 +83,7 @@ class JournalTest(WidgetCase):
         saved = []
         journal.changed.connect(saved.append)
         for x in ("1", "2", "3"):
-            journal.add_row([x, "1·10^200"])
+            journal.add_row(["", "1·10^200", x])
         journal.table.item(1, 1).setText("-3·10^300")
         journal.conclusion.setPlainText("вывод")
         QTest.qWait(500)
@@ -164,11 +164,14 @@ class NavigationTest(LabTest):
         self.assertTrue(self.js("!!document.querySelector('.katex')"))
         self.js("go('program')")
         self.assertEqual(self.js("document.querySelectorAll('.map button').length"), len(CONTENT_REGISTRY))
-        self.assertGreater(self.js("document.querySelectorAll('.map .planned').length"), 50)
+        self.assertEqual(self.js("document.querySelectorAll('.map .planned').length"), 0)
         self.js("document.querySelectorAll('.filter button')[4].click()")
         self.assertIn("Уравнения Гамильтона", self.js("main.innerText"))
         self.assertNotIn("Сила трения", self.js("main.innerText"))
-        self.js("go('labs')")
+        self.js("go('labs')")  # the level chosen above stays selected
+        self.assertEqual(self.js("document.querySelectorAll('.card').length"),
+                         sum(x["slug"] in EXPERIMENTS and x["grade"] == 13 for x in CONTENT_REGISTRY))
+        self.js("document.querySelector('.filter button').click()")
         self.assertEqual(self.js("document.querySelectorAll('.card').length"),
                          sum(x["slug"] in EXPERIMENTS for x in CONTENT_REGISTRY))
 

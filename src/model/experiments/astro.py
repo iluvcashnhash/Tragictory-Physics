@@ -68,6 +68,9 @@ def solar_system(p) -> Run:
     u = solve_kepler(2 * math.pi * t / period, e)
     r = a * (1 - e * np.cos(u))
     speed = 2 * math.pi * AU_PER_YEAR * np.sqrt(mass * (2 / r - 1 / a))
+    # Length of the ellipse in units of 2πa; the mean over a full turn converges very fast.
+    turn = np.linspace(0, 2 * math.pi, 1000, endpoint=False)
+    stretch = float(np.sqrt(1 - (e * np.cos(turn)) ** 2).mean())
     shown = [i for i in {*neighbours, chosen} if SOLAR_BODIES[i][1] > 0.25 * farthest or i == chosen]
     for index in shown:
         x, y = orbit(index, loop)
@@ -77,7 +80,7 @@ def solar_system(p) -> Run:
         labels.append(Label(SOLAR_BODIES[index][0], x[place], y[place] + gap,
                             YELLOW if index == chosen else "#a5b5ce"))
     return Run(
-        t, {"a": a, "T": period, "v": 2 * math.pi * AU_PER_YEAR * math.sqrt(mass / a),
+        t, {"a": a, "T": period, "v": 2 * math.pi * AU_PER_YEAR * math.sqrt(mass / a) * stretch,
             "rmin": r.min(), "rmax": r.max()},
         bodies=bodies, lines=lines, labels=labels,
         curves=[Curve("скорость, км/с", speed, YELLOW)], curve_axis="t, лет",

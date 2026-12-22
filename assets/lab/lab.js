@@ -29,6 +29,8 @@ let lab,
   page;
 
 const byId = (id) => topics.find((t) => t.id === id);
+const levelOf = (topic) =>
+  topic.grade < 10 ? "basic" : { 10: "advanced", 11: "advanced", 12: "general", 13: "theory" }[topic.grade];
 const bySlug = (slug) => topics.find((t) => t.slug === slug);
 
 function available(name) {
@@ -120,13 +122,12 @@ function cards(value) {
       t.questions.length && "Тест",
       t.problems.length && "Задачи",
     ].filter(Boolean);
-    const b = element(
-      "button",
-      "card",
-      `<canvas aria-hidden=true></canvas><div class=row><div>${escapeText(t.title)}<small>${["Теория", ...parts].join(" · ")}</small>${meter(t)}</div><b>↗</b></div>`,
+    addCard(
+      grid,
+      t,
+      `<div class=row><div>${escapeText(t.title)}<small>${["Теория", ...parts].join(" · ")}</small>${meter(t)}</div><b>↗</b></div>`,
+      () => openLesson(t),
     );
-    b.onclick = () => openLesson(t);
-    grid.append(b);
   }
   paintCards();
 }
@@ -138,23 +139,52 @@ function meter(topic) {
   return `<span class=meter role=img aria-label="Решено ${solved} из ${total}"><span style="width:${(100 * solved) / total}%"></span></span>`;
 }
 
+// Pictures are drawn only when their cards come into view.
+const painter = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries)
+    if (isIntersecting) {
+      painter.unobserve(target);
+      illustrate(target, target.topic);
+    }
+}, { rootMargin: "300px" });
 function paintCards() {
-  for (const el of document.querySelectorAll(".card canvas"))
-    illustrate(el, el.nextElementSibling.innerText);
+  painter.disconnect();
+  for (const el of document.querySelectorAll(".card canvas")) painter.observe(el);
+}
+function addCard(grid, topic, html, open) {
+  const card = element("button", "card", `<canvas aria-hidden=true></canvas>${html}`);
+  card.querySelector("canvas").topic = topic;
+  card.onclick = open;
+  grid.append(card);
+}
+function levelFilter(target) {
+  return `<div class="tabs filter" role=group aria-label="Уровень">${[{ id: "all", title: "Все уровни" }, ...levels]
+    .map(
+      (x) =>
+        `<button aria-pressed="${x.id === level}" class="${x.id === level ? "on" : ""}" onclick="level='${x.id}';go('${target}')">${x.title}</button>`,
+    )
+    .join("")}</div>`;
 }
 
 // Programme ----------------------------------------------------------------
+function lessonCount(n) {
+  const form =
+    n % 10 === 1 && n % 100 !== 11
+      ? "урок"
+      : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)
+        ? "урока"
+        : "уроков";
+  return `${n} ${form}`;
+}
 function programPage() {
   const all = program.flatMap((s) => s.lessons);
   const ready = all.filter((x) => x.topic).length;
   main.innerHTML = `<h1 class=sub>Программа</h1>
-    <p class=lead>Физика от первых уроков до теоретического курса. Готово уроков: ${ready} из ${all.length}. Остальные темы готовятся.</p>
-    <div class="tabs filter" role=group aria-label="Уровень">${[{ id: "all", title: "Все уровни" }, ...levels]
-      .map(
-        (x) =>
-          `<button aria-pressed="${x.id === level}" class="${x.id === level ? "on" : ""}" onclick="level='${x.id}';go('program')">${x.title}</button>`,
-      )
-      .join("")}</div>`;
+    <p class=lead>Физика от первых уроков до теоретического курса. ${
+      ready === all.length
+        ? `Уроков: ${ready}.`
+        : `Готово уроков: ${ready} из ${all.length}. Остальные темы готовятся.`
+    }</p>${levelFilter("program")}`;
   for (const section of program) {
     const lessons = section.lessons.filter((x) => level === "all" || x.level === level);
     if (!lessons.length) continue;
@@ -162,7 +192,7 @@ function programPage() {
     const box = element(
       "section",
       "chapter",
-      `<div class=row><h2>${section.title}</h2><small>${count ? `${count} из ${lessons.length}` : "Готовится"}</small></div>`,
+      `<div class=row><h2>${section.title}</h2><small>${count === lessons.length ? lessonCount(count) : count ? `${count} из ${lessons.length}` : "Готовится"}</small></div>`,
     );
     for (const { id, title } of levels) {
       const group = lessons.filter((x) => x.level === id);
@@ -194,9 +224,10 @@ function programPage() {
 
 // Laboratory ---------------------------------------------------------------
 function labs() {
-  const list = topics.filter((t) => t.experiment);
+  const all = topics.filter((t) => t.experiment);
+  const list = all.filter((t) => level === "all" || levelOf(t) === level);
   main.innerHTML = `<h1 class=sub>Лаборатория</h1>
-    <p class=lead>Опытов: ${list.length}. В каждом есть задание, таблица измерений, график с погрешностью и место для вывода.</p>`;
+    <p class=lead>Опытов: ${all.length}. В каждом есть задание, таблица измерений, график с погрешностью и место для вывода.</p>${levelFilter("labs")}`;
   const sections = [
     ...program,
     { id: null, title: "Мои темы" },
@@ -207,16 +238,15 @@ function labs() {
     main.append(element("h2", "section", section.title));
     const grid = element("div", "grid");
     for (const t of group) {
-      const b = element(
-        "button",
-        "card",
-        `<canvas aria-hidden=true></canvas><div class=row><div>${escapeText(t.title)}<small>${escapeText(t.level)}</small>${t.goal ? `<p>${escapeText(t.goal)}</p>` : ""}</div><b>↗</b></div>`,
+      addCard(
+        grid,
+        t,
+        `<div class=row><div>${escapeText(t.title)}<small>${escapeText(t.level)}</small><p>${escapeText(t.goal)}</p></div><b>↗</b></div>`,
+        () => {
+          openLesson(t);
+          go("experiment");
+        },
       );
-      b.onclick = () => {
-        openLesson(t);
-        go("experiment");
-      };
-      grid.append(b);
     }
     main.append(grid);
   }

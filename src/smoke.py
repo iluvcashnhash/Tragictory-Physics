@@ -4,8 +4,8 @@ from PyQt6.QtCore import QTimer
 from .model.content import CONTENT_REGISTRY
 
 # A frozen build that lost lesson modules would otherwise agree with itself.
-MINIMUM_LESSONS = 79
-MINIMUM_EXPERIMENTS = 35
+MINIMUM_LESSONS = 197
+MINIMUM_EXPERIMENTS = 128
 
 
 def check_package(app, controller):
@@ -33,4 +33,4 @@ def check_package(app, controller):
         "typeof katex !== 'undefined' && !!document.querySelector('.card')", verify
     ))
     timer.start(250)
-    QTimer.singleShot(60000, lambda: app.exit(3))
+    QTimer.singleShot(90000, lambda: app.exit(3))
